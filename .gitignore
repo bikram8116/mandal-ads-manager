@@ -1,0 +1,28 @@
+
+# Node modules
+frontend/node_modules/
+
+# Frontend build files
+frontend/dist/
+frontend/build/
+
+# Environment variables
+frontend/.env
+frontend/.env.local
+frontend/.env.production
+
+# .NET build files
+backend/bin/
+backend/obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

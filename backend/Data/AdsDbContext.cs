@@ -1,0 +1,20 @@
+
+using Microsoft.EntityFrameworkCore;
+using MandalAds.Api.Models;
+
+namespace MandalAds.Api.Data;
+
+public class AdsDbContext : DbContext
+{
+    public AdsDbContext(DbContextOptions<AdsDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Campaign> Campaigns => Set<Campaign>();
+
+    public DbSet<AdGroup> AdGroups => Set<AdGroup>();
+
+    public DbSet<Advertisement> Advertisements =>
+        Set<Advertisement>();
+}
