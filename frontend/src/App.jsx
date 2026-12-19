@@ -1,32 +1,93 @@
-
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
-import CreateCampaign from "./pages/CreateCampaign";
+import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { previewPlatforms } from "./data/previewPlatforms";
 import Campaigns from "./pages/Campaigns";
+import CreateCampaign from "./pages/CreateCampaign";
+import MetaAds from "./pages/MetaAds";
+import PlatformPreview from "./pages/PlatformPreview";
+import Platforms from "./pages/Platforms";
 
-export default function App() {
+function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <span />
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
+
+function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-screen flex bg-gray-50">
+      <div className="app-shell">
+        <aside className="sidebar">
+          <NavLink to="/" className="brand">
+            <BrandMark />
+            <span>Mandal Ads</span>
+          </NavLink>
 
-        <aside className="w-60 bg-white border-r p-5">
-          <h2 className="text-xl font-bold mb-8">
-            Mandal Ads
-          </h2>
-
-          <nav className="flex flex-col gap-4">
-            <Link to="/">Campaigns</Link>
-            <Link to="/create">Create Campaign</Link>
+          <div className="workspace-label">WORKSPACE</div>
+          <nav className="side-nav" aria-label="Main navigation">
+            <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+              <span className="nav-icon" aria-hidden="true">⌂</span>
+              <span>Ad platforms</span>
+            </NavLink>
+            <NavLink to="/google-ads" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+              <span className="nav-icon google-nav-icon" aria-hidden="true">G</span>
+              <span>Google Ads</span>
+            </NavLink>
+            {previewPlatforms.map((platform) => (
+              <NavLink
+                key={platform.id}
+                to={platform.route}
+                className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
+              >
+                <span className={`nav-icon provider-nav-icon provider-nav-${platform.theme}`} aria-hidden="true">
+                  {platform.mark}
+                </span>
+                <span>{platform.name}</span>
+                <span className="nav-soon">Preview</span>
+              </NavLink>
+            ))}
           </nav>
+
+          <div className="sidebar-bottom">
+            <div className="account-avatar">M</div>
+            <div>
+              <strong>My workspace</strong>
+              <span>Demo account</span>
+            </div>
+            <span className="account-menu" aria-hidden="true">···</span>
+          </div>
         </aside>
 
-        <main className="flex-1">
-          <Routes>
-            <Route path="/" element={<Campaigns />} />
-            <Route path="/create" element={<CreateCampaign />} />
-          </Routes>
+        <main className="main-area">
+          <header className="topbar">
+            <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-divider">/</span><strong>Advertising</strong></div>
+            <div className="topbar-status"><span className="status-dot" /> All changes saved</div>
+          </header>
+          <div className="page-area">
+            <Routes>
+              <Route path="/" element={<Platforms />} />
+              <Route path="/google-ads" element={<Campaigns />} />
+              <Route path="/google-ads/create" element={<CreateCampaign />} />
+              <Route path="/meta-ads" element={<MetaAds />} />
+              {previewPlatforms.filter((platform) => platform.id !== "meta").map((platform) => (
+                <Route
+                  key={platform.id}
+                  path={platform.route}
+                  element={<PlatformPreview platform={platform} />}
+                />
+              ))}
+              <Route path="/create" element={<Navigate to="/google-ads/create" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </div>
         </main>
-
       </div>
     </BrowserRouter>
   );
 }
+
+export default App;
