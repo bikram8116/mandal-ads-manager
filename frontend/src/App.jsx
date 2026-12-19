@@ -9,10 +9,10 @@ import Platforms from "./pages/Platforms";
 function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-      <span />
+      <span className="brand-blue" />
+      <span className="brand-red" />
+      <span className="brand-yellow" />
+      <span className="brand-green" />
     </span>
   );
 }

@@ -5,54 +5,55 @@ import { getCampaigns } from "../services/adService";
 
 export default function Campaigns() {
   const [campaigns, setCampaigns] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getCampaigns()
       .then(setCampaigns)
-      .catch(console.error);
+      .catch(console.error)
+      .finally(() => setLoading(false));
   }, []);
 
   return (
-    <div className="p-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">
-          Campaigns
-        </h1>
+    <div className="campaign-page">
+      <div className="campaign-header">
+        <div>
+          <span className="campaign-eyebrow">GOOGLE ADS</span>
+          <h1>Campaigns</h1>
+        </div>
         <Link
           to="/google-ads/create"
-          className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white no-underline transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          className="google-primary-button"
         >
           <span aria-hidden="true">+</span>
           Create campaign
         </Link>
       </div>
 
-      <div className="bg-white rounded-xl overflow-x-auto">
-        <table className="w-full text-left">
-          <thead className="bg-gray-100">
+      <div className="campaign-table-card">
+        <table className="campaign-table">
+          <thead>
             <tr>
-              <th className="p-4">Campaign</th>
-              <th className="p-4">Type</th>
-              <th className="p-4">Budget</th>
-              <th className="p-4">Status</th>
-              <th className="p-4">Ads</th>
+              <th>Campaign</th>
+              <th>Type</th>
+              <th>Budget</th>
+              <th>Status</th>
+              <th>Ads</th>
             </tr>
           </thead>
 
           <tbody>
             {campaigns.map((campaign) => (
-              <tr key={campaign.id} className="border-t">
-                <td className="p-4">{campaign.name}</td>
-                <td className="p-4">
-                  {campaign.advertisingChannelType}
+              <tr key={campaign.id}>
+                <td className="campaign-name">{campaign.name}</td>
+                <td>{campaign.advertisingChannelType}</td>
+                <td>₹{(campaign.budgetMicros / 1000000).toFixed(2)}</td>
+                <td>
+                  <span className={`campaign-status status-${String(campaign.status).toLowerCase()}`}>
+                    {campaign.status}
+                  </span>
                 </td>
-                <td className="p-4">
-                  ₹{(campaign.budgetMicros / 1000000).toFixed(2)}
-                </td>
-                <td className="p-4">
-                  {campaign.status}
-                </td>
-                <td className="p-4">
+                <td>
                   {campaign.adGroups?.reduce(
                     (total, group) => total + (group.ads?.length || 0),
                     0
@@ -60,8 +61,19 @@ export default function Campaigns() {
                 </td>
               </tr>
             ))}
+            {!loading && campaigns.length === 0 && (
+              <tr>
+                <td colSpan="5">
+                  <div className="campaign-empty">
+                    <strong>No campaigns yet</strong>
+                    <span>Create a campaign to start advertising on Google.</span>
+                  </div>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
+        {loading && <div className="campaign-loading">Loading campaigns...</div>}
       </div>
     </div>
   );
