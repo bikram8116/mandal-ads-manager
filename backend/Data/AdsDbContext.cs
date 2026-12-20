@@ -17,4 +17,14 @@ public class AdsDbContext : DbContext
 
     public DbSet<Advertisement> Advertisements =>
         Set<Advertisement>();
+
+    public DbSet<GoogleAdsConnection> GoogleAdsConnections =>
+        Set<GoogleAdsConnection>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<GoogleAdsConnection>()
+            .Property(connection => connection.Id)
+            .ValueGeneratedNever();
+    }
 }

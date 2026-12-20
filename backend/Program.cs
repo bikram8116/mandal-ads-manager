@@ -1,5 +1,7 @@
 
 using MandalAds.Api.Data;
+using MandalAds.Api.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,6 +13,9 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddDbContext<AdsDbContext>(options =>
     options.UseSqlite("Data Source=mandal-ads.db"));
+builder.Services.AddDataProtection();
+builder.Services.AddHttpClient<IGoogleAdsOAuthService, GoogleAdsOAuthService>();
+builder.Services.AddHttpClient<IGoogleAdsApiService, GoogleAdsApiService>();
 
 builder.Services.AddCors(options =>
 {
@@ -38,6 +43,14 @@ using (var scope = app.Services.CreateScope())
         .GetRequiredService<AdsDbContext>();
 
     db.Database.EnsureCreated();
+    db.Database.ExecuteSqlRaw(
+        """
+        CREATE TABLE IF NOT EXISTS "GoogleAdsConnections" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_GoogleAdsConnections" PRIMARY KEY,
+            "EncryptedRefreshToken" TEXT NOT NULL,
+            "UpdatedAtUtc" TEXT NOT NULL
+        );
+        """);
 }
 
 app.Run();

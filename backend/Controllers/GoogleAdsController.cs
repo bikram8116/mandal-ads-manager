@@ -1,5 +1,7 @@
+using MandalAds.Api.DTOs;
 using System.Security.Cryptography;
 using System.Text;
+using MandalAds.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -11,10 +13,17 @@ public sealed class GoogleAdsController : ControllerBase
 {
     private const string StateCookieName = "google-ads-oauth-state";
     private readonly IConfiguration _configuration;
+    private readonly IGoogleAdsOAuthService _googleAdsOAuthService;
+    private readonly IGoogleAdsApiService _googleAdsApiService;
 
-    public GoogleAdsController(IConfiguration configuration)
+    public GoogleAdsController(
+        IConfiguration configuration,
+        IGoogleAdsOAuthService googleAdsOAuthService,
+        IGoogleAdsApiService googleAdsApiService)
     {
         _configuration = configuration;
+        _googleAdsOAuthService = googleAdsOAuthService;
+        _googleAdsApiService = googleAdsApiService;
     }
 
     [HttpGet("connect")]
@@ -74,10 +83,13 @@ public sealed class GoogleAdsController : ControllerBase
     [HttpGet("callback")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public IActionResult Callback(
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> Callback(
         [FromQuery] string? code,
         [FromQuery] string? state,
-        [FromQuery] string? error)
+        [FromQuery] string? error,
+        CancellationToken cancellationToken)
     {
         var expectedState = Request.Cookies[StateCookieName];
         if (string.IsNullOrWhiteSpace(state) ||
@@ -118,10 +130,53 @@ public sealed class GoogleAdsController : ControllerBase
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
+        try
+        {
+            await _googleAdsOAuthService.ExchangeCodeAndStoreRefreshTokenAsync(
+                code,
+                cancellationToken);
+        }
+        catch (GoogleAdsOAuthException exception)
+        {
+            return Problem(
+                title: "Google Ads OAuth connection failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
+
         return Ok(new
         {
             success = true,
-            message = "OAuth callback received. This test callback did not exchange or store tokens."
+            message = "Google Ads authorization completed and the refresh token was securely stored."
         });
+    }
+
+    [HttpGet("customers")]
+    [ProducesResponseType(
+        typeof(GoogleAdsAccessibleCustomersResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetAccessibleCustomers(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var resourceNames =
+                await _googleAdsApiService.ListAccessibleCustomerResourceNamesAsync(
+                    cancellationToken);
+
+            return Ok(new GoogleAdsAccessibleCustomersResponse(resourceNames));
+        }
+        catch (GoogleAdsApiException exception)
+        {
+            return Problem(
+                title: "Google Ads API request failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
     }
 }
