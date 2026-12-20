@@ -119,47 +119,47 @@ public class CampaignsController : ControllerBase
         });
     }
 
-    
-[HttpGet]
-public async Task<IActionResult> GetAll()
-{
-    var campaigns = await _db.Campaigns
-        .AsNoTracking()
-        .OrderByDescending(c => c.Id)
-        .Select(c => new
-        {
-            c.Id,
-            c.Name,
-            c.Status,
-            c.AdvertisingChannelType,
-            c.BiddingStrategyType,
-            c.BudgetMicros,
-            c.StartDate,
-            c.EndDate,
 
-            AdGroups = c.AdGroups.Select(g => new
+    [HttpGet]
+    public async Task<IActionResult> GetAll()
+    {
+        var campaigns = await _db.Campaigns
+            .AsNoTracking()
+            .OrderByDescending(c => c.Id)
+            .Select(c => new
             {
-                g.Id,
-                g.Name,
-                g.Status,
+                c.Id,
+                c.Name,
+                c.Status,
+                c.AdvertisingChannelType,
+                c.BiddingStrategyType,
+                c.BudgetMicros,
+                c.StartDate,
+                c.EndDate,
 
-                Ads = g.Ads.Select(a => new
+                AdGroups = c.AdGroups.Select(g => new
                 {
-                    a.Id,
-                    a.Status,
-                    a.FinalUrl,
-                    a.HeadlinesJson,
-                    a.DescriptionsJson,
-                    a.Path1,
-                    a.Path2
+                    g.Id,
+                    g.Name,
+                    g.Status,
+
+                    Ads = g.Ads.Select(a => new
+                    {
+                        a.Id,
+                        a.Status,
+                        a.FinalUrl,
+                        a.HeadlinesJson,
+                        a.DescriptionsJson,
+                        a.Path1,
+                        a.Path2
+                    }).ToList()
+
                 }).ToList()
 
-            }).ToList()
+            })
+            .ToListAsync();
 
-        })
-        .ToListAsync();
-
-    return Ok(campaigns);
-}
+        return Ok(campaigns);
+    }
 
 }

@@ -26,3 +26,5 @@ backend/obj/
 # OS files
 .DS_Store
 Thumbs.db
+
+backend/appsettings.Development.json

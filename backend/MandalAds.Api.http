@@ -4,3 +4,9 @@ GET {{MandalAds.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+# Configure GoogleAds:ClientId and GoogleAds:RedirectUri before connecting.
+GET {{MandalAds.Api_HostAddress}}/api/google-ads/connect
+Accept: text/html
+
+###
