@@ -6,31 +6,58 @@ import { getCampaigns } from "../services/adService";
 export default function Campaigns() {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
+    let isCurrent = true;
     getCampaigns()
-      .then(setCampaigns)
-      .catch(console.error)
-      .finally(() => setLoading(false));
+      .then((result) => {
+        if (isCurrent) {
+          setCampaigns(result);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (isCurrent) {
+          setError(
+            requestError.response?.data?.detail ||
+            requestError.response?.data?.title ||
+            "Could not load saved campaigns. Check that the backend is running."
+          );
+        }
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
   }, []);
 
   return (
     <div className="campaign-page">
       <div className="campaign-header">
         <div>
-          <span className="campaign-eyebrow">GOOGLE ADS</span>
-          <h1>Campaigns</h1>
+          <span className="campaign-eyebrow">WORKSPACE</span>
+          <h1>Saved campaigns</h1>
+          <p className="campaign-subtitle">
+            Campaign drafts saved in this workspace; manage live Google Ads campaigns in Google Ads.
+          </p>
         </div>
         <Link
-          to="/google-ads/create"
+          to="/campaigns/create"
           className="google-primary-button"
         >
           <span aria-hidden="true">+</span>
-          Create campaign
+          Save campaign
         </Link>
       </div>
 
       <div className="campaign-table-card">
+        {error && <div className="campaign-load-error" role="alert">{error}</div>}
         <table className="campaign-table">
           <thead>
             <tr>
@@ -65,8 +92,8 @@ export default function Campaigns() {
               <tr>
                 <td colSpan="5">
                   <div className="campaign-empty">
-                    <strong>No campaigns yet</strong>
-                    <span>Create a campaign to start advertising on Google.</span>
+                    <strong>{error ? "Saved campaigns unavailable" : "No saved campaigns yet"}</strong>
+                    <span>{error ? "Resolve the API error and reload this page." : "Save a campaign draft to see it here."}</span>
                   </div>
                 </td>
               </tr>

@@ -18,4 +18,32 @@ export const createCampaign = async (payload) => {
   return response.data;
 };
 
+export const getGoogleAdsConnectUrl = () =>
+  `${api.defaults.baseURL}/google-ads/connect`;
+
+export const getGoogleAdsAccounts = async () => {
+  const response = await api.get("/google-ads/accounts");
+  return response.data;
+};
+
+export const getGoogleAdsCustomerResources = async () => {
+  const response = await api.get("/google-ads/customers");
+  return response.data;
+};
+
+export const getGoogleAdsCampaigns = async (customerId) => {
+  const response = await api.get(
+    `/google-ads/campaigns/${encodeURIComponent(customerId)}`
+  );
+  return response.data;
+};
+
+export const updateGoogleAdsCampaign = async (campaignId, payload) => {
+  const response = await api.put(
+    `/google-ads/campaigns/${encodeURIComponent(campaignId)}`,
+    payload
+  );
+  return response.data;
+};
+
 export default api;

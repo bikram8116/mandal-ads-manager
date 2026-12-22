@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-do
 import { previewPlatforms } from "./data/previewPlatforms";
 import Campaigns from "./pages/Campaigns";
 import CreateCampaign from "./pages/CreateCampaign";
+import GoogleAdsDashboard from "./pages/GoogleAdsDashboard";
 import MetaAds from "./pages/MetaAds";
 import PlatformPreview from "./pages/PlatformPreview";
 import Platforms from "./pages/Platforms";
@@ -37,6 +38,10 @@ function App() {
               <span className="nav-icon google-nav-icon" aria-hidden="true">G</span>
               <span>Google Ads</span>
             </NavLink>
+            <NavLink to="/campaigns" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+              <span className="nav-icon" aria-hidden="true">▤</span>
+              <span>Saved campaigns</span>
+            </NavLink>
             {previewPlatforms.map((platform) => (
               <NavLink
                 key={platform.id}
@@ -70,8 +75,9 @@ function App() {
           <div className="page-area">
             <Routes>
               <Route path="/" element={<Platforms />} />
-              <Route path="/google-ads" element={<Campaigns />} />
-              <Route path="/google-ads/create" element={<CreateCampaign />} />
+              <Route path="/google-ads" element={<GoogleAdsDashboard />} />
+              <Route path="/campaigns" element={<Campaigns />} />
+              <Route path="/campaigns/create" element={<CreateCampaign />} />
               <Route path="/meta-ads" element={<MetaAds />} />
               {previewPlatforms.filter((platform) => platform.id !== "meta").map((platform) => (
                 <Route
@@ -80,7 +86,8 @@ function App() {
                   element={<PlatformPreview platform={platform} />}
                 />
               ))}
-              <Route path="/create" element={<Navigate to="/google-ads/create" replace />} />
+              <Route path="/google-ads/create" element={<Navigate to="/campaigns/create" replace />} />
+              <Route path="/create" element={<Navigate to="/campaigns/create" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>

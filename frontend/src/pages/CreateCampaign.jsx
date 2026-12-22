@@ -2,14 +2,20 @@
 import { useState } from "react";
 import { createCampaign } from "../services/adService";
 
+const toDateInputValue = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const defaultStartDate = new Date();
+const defaultEndDate = new Date(defaultStartDate);
+defaultEndDate.setDate(defaultEndDate.getDate() + 30);
+
 const initialForm = {
   name: "",
   status: "PAUSED",
   advertisingChannelType: "SEARCH",
   biddingStrategyType: "MAXIMIZE_CLICKS",
   budgetMicros: 500000000,
-  startDate: "2026-12-16",
-  endDate: "2027-01-16",
+  startDate: toDateInputValue(defaultStartDate),
+  endDate: toDateInputValue(defaultEndDate),
   adGroupName: "",
   adFinalUrl: "",
   headlines: ["", "", ""],
@@ -69,8 +75,9 @@ export default function CreateCampaign() {
       setForm(initialForm);
     } catch (error) {
       setMessage(
+        error.response?.data?.detail ||
         error.response?.data?.title ||
-        error.response?.data ||
+        (typeof error.response?.data === "string" ? error.response.data : null) ||
         "Unable to create campaign."
       );
     } finally {
@@ -82,9 +89,11 @@ export default function CreateCampaign() {
     <div className="campaign-form-page">
       <div className="campaign-header">
         <div>
-          <span className="campaign-eyebrow">GOOGLE ADS</span>
-          <h1>Create campaign</h1>
-          <p className="campaign-subtitle">Configure your advertising campaign.</p>
+          <span className="campaign-eyebrow">WORKSPACE</span>
+          <h1>Save campaign draft</h1>
+          <p className="campaign-subtitle">
+            This saves a campaign in the workspace; it does not publish it to Google Ads.
+          </p>
         </div>
       </div>
 
@@ -273,7 +282,7 @@ export default function CreateCampaign() {
           disabled={loading}
           className="google-primary-button google-submit-button"
         >
-          {loading ? "Creating..." : "Create Campaign"}
+          {loading ? "Saving..." : "Save campaign"}
         </button>
 
         {message && (

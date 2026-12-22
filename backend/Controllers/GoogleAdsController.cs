@@ -35,15 +35,17 @@ public sealed class GoogleAdsController : ControllerBase
     {
         var clientId = _configuration["GoogleAds:ClientId"];
         var redirectUri = _configuration["GoogleAds:RedirectUri"];
+        var frontendRedirect = GetFrontendRedirectUrl("connected");
 
         if (string.IsNullOrWhiteSpace(clientId) ||
             !Uri.TryCreate(redirectUri, UriKind.Absolute, out var callbackUri) ||
             (callbackUri.Scheme != Uri.UriSchemeHttp &&
-             callbackUri.Scheme != Uri.UriSchemeHttps))
+             callbackUri.Scheme != Uri.UriSchemeHttps) ||
+            frontendRedirect is null)
         {
             return Problem(
                 title: "Google Ads OAuth is not configured",
-                detail: "Set GoogleAds:ClientId and a valid HTTP or HTTPS GoogleAds:RedirectUri.",
+                detail: "Set GoogleAds:ClientId, a valid HTTP or HTTPS GoogleAds:RedirectUri, and a valid GoogleAds:FrontendUrl.",
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
@@ -81,7 +83,7 @@ public sealed class GoogleAdsController : ControllerBase
     }
 
     [HttpGet("callback")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
@@ -116,10 +118,13 @@ public sealed class GoogleAdsController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(error))
         {
-            return Problem(
-                title: "Google Ads authorization was not completed",
-                detail: "Google did not grant authorization.",
-                statusCode: StatusCodes.Status400BadRequest);
+            var deniedRedirect = GetFrontendRedirectUrl("denied");
+            return deniedRedirect is null
+                ? Problem(
+                    title: "Google Ads authorization was not completed",
+                    detail: "Google did not grant authorization.",
+                    statusCode: StatusCodes.Status400BadRequest)
+                : Redirect(deniedRedirect);
         }
 
         if (string.IsNullOrWhiteSpace(code))
@@ -144,11 +149,36 @@ public sealed class GoogleAdsController : ControllerBase
                 statusCode: exception.StatusCode);
         }
 
-        return Ok(new
+        var connectedRedirect = GetFrontendRedirectUrl("connected");
+        return connectedRedirect is null
+            ? Problem(
+                title: "Google Ads connection completed",
+                detail: "The account was connected, but GoogleAds:FrontendUrl is not configured.",
+                statusCode: StatusCodes.Status503ServiceUnavailable)
+            : Redirect(connectedRedirect);
+    }
+
+    private string? GetFrontendRedirectUrl(string result)
+    {
+        var frontendUrl = _configuration["GoogleAds:FrontendUrl"];
+        if (!Uri.TryCreate(frontendUrl, UriKind.Absolute, out var frontendUri) ||
+            (frontendUri.Scheme != Uri.UriSchemeHttp &&
+             frontendUri.Scheme != Uri.UriSchemeHttps))
         {
-            success = true,
-            message = "Google Ads authorization completed and the refresh token was securely stored."
-        });
+            return null;
+        }
+
+        var dashboardUrl = new UriBuilder(frontendUri)
+        {
+            Path = "/google-ads",
+            Query = string.Empty,
+            Fragment = string.Empty
+        }.Uri.AbsoluteUri;
+
+        return QueryHelpers.AddQueryString(
+            dashboardUrl,
+            "googleAds",
+            result);
     }
 
     [HttpGet("customers")]

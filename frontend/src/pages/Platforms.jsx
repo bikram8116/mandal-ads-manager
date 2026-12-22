@@ -15,7 +15,7 @@ export default function Platforms() {
       mark: <GoogleSymbol />,
       kicker: "SEARCH · DISPLAY · VIDEO",
       description: "Reach customers across Google Search, YouTube, and millions of partner sites.",
-      features: ["Build search campaigns", "Manage budgets and performance"],
+      features: ["Browse live campaigns", "Edit names, status, and budgets"],
       status: "Workspace ready",
       action: "Open Google Ads",
     },
@@ -73,7 +73,7 @@ export default function Platforms() {
 
       <div className="platform-footnote">
         <span className="footnote-icon" aria-hidden="true">✦</span>
-        <span><strong>One workspace, more reach.</strong> Explore each platform UI; account integrations will be added separately.</span>
+        <span><strong>One workspace, more reach.</strong> Connect Google Ads to view and manage live campaigns; other platform screens are previews.</span>
       </div>
     </div>
   );
