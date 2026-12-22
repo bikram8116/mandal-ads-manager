@@ -179,4 +179,53 @@ public sealed class GoogleAdsController : ControllerBase
                 statusCode: exception.StatusCode);
         }
     }
+
+    [HttpGet("accounts")]
+    [ProducesResponseType(
+        typeof(GoogleAdsAccountsResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetAccounts(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var resourceNames =
+                await _googleAdsApiService.ListAccessibleCustomerResourceNamesAsync(
+                    cancellationToken);
+
+            var accounts = new List<string>(resourceNames.Count);
+            foreach (var resourceName in resourceNames)
+            {
+                const string customerResourcePrefix = "customers/";
+                if (!resourceName.StartsWith(
+                        customerResourcePrefix,
+                        StringComparison.Ordinal) ||
+                    resourceName.Length == customerResourcePrefix.Length ||
+                    resourceName.AsSpan(customerResourcePrefix.Length)
+                        .Contains('/'))
+                {
+                    return Problem(
+                        title: "Google Ads API returned an invalid customer resource",
+                        detail: "The accessible customer list contained a resource name in an unexpected format.",
+                        statusCode: StatusCodes.Status502BadGateway);
+                }
+
+                accounts.Add(resourceName[customerResourcePrefix.Length..]);
+            }
+
+            return Ok(new GoogleAdsAccountsResponse(accounts));
+        }
+        catch (GoogleAdsApiException exception)
+        {
+            return Problem(
+                title: "Google Ads API request failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
+    }
 }
