@@ -228,4 +228,35 @@ public sealed class GoogleAdsController : ControllerBase
                 statusCode: exception.StatusCode);
         }
     }
+
+    [HttpGet("campaigns/{customerId}")]
+    [ProducesResponseType(
+        typeof(GoogleAdsCampaignsResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetCampaigns(
+        string customerId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var campaigns = await _googleAdsApiService.ListCampaignsAsync(
+                customerId,
+                cancellationToken);
+
+            return Ok(new GoogleAdsCampaignsResponse(campaigns));
+        }
+        catch (GoogleAdsApiException exception)
+        {
+            return Problem(
+                title: "Google Ads campaign request failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
+    }
 }
