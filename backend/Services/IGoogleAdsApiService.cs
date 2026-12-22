@@ -10,4 +10,9 @@ public interface IGoogleAdsApiService
     Task<IReadOnlyList<GoogleAdsCampaignResponse>> ListCampaignsAsync(
         string customerId,
         CancellationToken cancellationToken);
+
+    Task UpdateCampaignAsync(
+        string campaignId,
+        UpdateGoogleAdsCampaignRequest request,
+        CancellationToken cancellationToken);
 }

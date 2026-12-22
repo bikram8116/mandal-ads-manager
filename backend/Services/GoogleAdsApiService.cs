@@ -211,6 +211,231 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
         }
     }
 
+    public async Task UpdateCampaignAsync(
+        string campaignId,
+        UpdateGoogleAdsCampaignRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(campaignId) ||
+            campaignId.Length > 20 ||
+            !campaignId.All(character => character is >= '0' and <= '9') ||
+            string.IsNullOrWhiteSpace(request.CustomerId) ||
+            request.CustomerId.Length > 20 ||
+            !request.CustomerId.All(character => character is >= '0' and <= '9'))
+        {
+            throw new GoogleAdsApiException(
+                "Campaign ID and customerId must contain only digits.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var clientId = _configuration["GoogleAds:ClientId"];
+        var clientSecret = _configuration["GoogleAds:ClientSecret"];
+        var developerToken = _configuration["GoogleAds:DeveloperToken"];
+        if (string.IsNullOrWhiteSpace(clientId) ||
+            string.IsNullOrWhiteSpace(clientSecret) ||
+            string.IsNullOrWhiteSpace(developerToken))
+        {
+            throw new GoogleAdsApiException(
+                "Set GoogleAds:ClientId, GoogleAds:ClientSecret, and GoogleAds:DeveloperToken.",
+                StatusCodes.Status503ServiceUnavailable);
+        }
+
+        var accessToken = await GetAccessTokenAsync(
+            clientId,
+            clientSecret,
+            cancellationToken);
+        var customerId = request.CustomerId;
+        var campaign = await GetCampaignForUpdateAsync(
+            customerId,
+            campaignId,
+            accessToken,
+            developerToken,
+            cancellationToken);
+        var operations = new List<object>();
+
+        if (request.Name is not null || request.Status is not null)
+        {
+            var campaignUpdate = new Dictionary<string, object>
+            {
+                ["resourceName"] = campaign.CampaignResourceName
+            };
+            var campaignUpdateMask = new List<string>();
+
+            if (request.Name is not null)
+            {
+                campaignUpdate["name"] = request.Name;
+                campaignUpdateMask.Add("name");
+            }
+
+            if (request.Status is not null)
+            {
+                campaignUpdate["status"] = request.Status;
+                campaignUpdateMask.Add("status");
+            }
+
+            operations.Add(new
+            {
+                campaignOperation = new
+                {
+                    update = campaignUpdate,
+                    updateMask = string.Join(",", campaignUpdateMask)
+                }
+            });
+        }
+
+        if (request.BudgetMicros is not null)
+        {
+            if (campaign.ExplicitlyShared)
+            {
+                throw new GoogleAdsApiException(
+                    "This campaign uses a shared budget. This endpoint only updates non-shared campaign budgets to avoid affecting other campaigns.",
+                    StatusCodes.Status409Conflict);
+            }
+
+            operations.Add(new
+            {
+                campaignBudgetOperation = new
+                {
+                    update = new Dictionary<string, object>
+                    {
+                        ["resourceName"] = campaign.BudgetResourceName,
+                        ["amountMicros"] = request.BudgetMicros.Value.ToString(
+                            CultureInfo.InvariantCulture)
+                    },
+                    updateMask = "amountMicros"
+                }
+            });
+        }
+
+        var mutateContent = new StringContent(
+            JsonSerializer.Serialize(new { mutateOperations = operations }),
+            Encoding.UTF8,
+            "application/json");
+        using var mutateRequest = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"https://googleads.googleapis.com/v26/customers/{customerId}/googleAds:mutate")
+        {
+            Content = mutateContent
+        };
+
+        using var mutateResponse = await SendGoogleAdsRequestAsync(
+            mutateRequest,
+            accessToken,
+            developerToken,
+            cancellationToken);
+
+        if (!mutateResponse.IsSuccessStatusCode)
+        {
+            throw new GoogleAdsApiException(
+                $"Google Ads API rejected the campaign update (HTTP {(int)mutateResponse.StatusCode}). Check the campaign, budget, and account access.",
+                StatusCodes.Status502BadGateway);
+        }
+    }
+
+    private async Task<CampaignForUpdate> GetCampaignForUpdateAsync(
+        string customerId,
+        string campaignId,
+        string accessToken,
+        string developerToken,
+        CancellationToken cancellationToken)
+    {
+        var query = $"""
+            SELECT
+              campaign.id,
+              campaign.resource_name,
+              campaign_budget.resource_name,
+              campaign_budget.explicitly_shared
+            FROM campaign
+            WHERE campaign.id = {campaignId}
+            LIMIT 1
+            """;
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"https://googleads.googleapis.com/v26/customers/{customerId}/googleAds:search")
+        {
+            Content = new StringContent(
+                JsonSerializer.Serialize(new { query }),
+                Encoding.UTF8,
+                "application/json")
+        };
+
+        using var response = await SendGoogleAdsRequestAsync(
+            request,
+            accessToken,
+            developerToken,
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new GoogleAdsApiException(
+                $"Google Ads API could not retrieve the campaign (HTTP {(int)response.StatusCode}). Check the campaign and account access.",
+                StatusCodes.Status502BadGateway);
+        }
+
+        CampaignBudgetSearchResponse? result;
+        try
+        {
+            result = await response.Content
+                .ReadFromJsonAsync<CampaignBudgetSearchResponse>(
+                    cancellationToken: cancellationToken);
+        }
+        catch (JsonException exception)
+        {
+            throw new GoogleAdsApiException(
+                "Google Ads API returned an invalid campaign budget response.",
+                StatusCodes.Status502BadGateway,
+                exception);
+        }
+
+        var campaignResult = result?.Results?.FirstOrDefault();
+        var campaignFields = campaignResult?.Campaign;
+        var budgetFields = campaignResult?.CampaignBudget;
+        if (campaignFields is null)
+        {
+            throw new GoogleAdsApiException(
+                "Campaign was not found for the specified customer.",
+                StatusCodes.Status404NotFound);
+        }
+
+        if (string.IsNullOrWhiteSpace(campaignFields.ResourceName) ||
+            budgetFields is null ||
+            string.IsNullOrWhiteSpace(budgetFields.ResourceName) ||
+            budgetFields.ExplicitlyShared is null)
+        {
+            throw new GoogleAdsApiException(
+                "Google Ads API returned incomplete campaign details.",
+                StatusCodes.Status502BadGateway);
+        }
+
+        return new CampaignForUpdate(
+            campaignFields.ResourceName,
+            budgetFields.ResourceName,
+            budgetFields.ExplicitlyShared.Value);
+    }
+
+    private async Task<HttpResponseMessage> SendGoogleAdsRequestAsync(
+        HttpRequestMessage request,
+        string accessToken,
+        string developerToken,
+        CancellationToken cancellationToken)
+    {
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", accessToken);
+        request.Headers.Add("developer-token", developerToken);
+
+        try
+        {
+            return await _httpClient.SendAsync(request, cancellationToken);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new GoogleAdsApiException(
+                "Could not reach the Google Ads API.",
+                StatusCodes.Status502BadGateway,
+                exception);
+        }
+    }
+
     private static GoogleAdsCampaignResponse MapCampaign(
         SearchCampaignResult result)
     {
@@ -367,4 +592,26 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
 
     private sealed record CampaignBudgetFields(
         [property: JsonPropertyName("amountMicros")] string? AmountMicros);
+
+    private sealed record CampaignBudgetSearchResponse(
+        [property: JsonPropertyName("results")]
+        IReadOnlyList<CampaignBudgetSearchResult>? Results);
+
+    private sealed record CampaignBudgetSearchResult(
+        [property: JsonPropertyName("campaign")]
+        CampaignResourceName? Campaign,
+        [property: JsonPropertyName("campaignBudget")]
+        CampaignBudgetDetails? CampaignBudget);
+
+    private sealed record CampaignResourceName(
+        [property: JsonPropertyName("resourceName")] string? ResourceName);
+
+    private sealed record CampaignBudgetDetails(
+        [property: JsonPropertyName("resourceName")] string? ResourceName,
+        [property: JsonPropertyName("explicitlyShared")] bool? ExplicitlyShared);
+
+    private sealed record CampaignForUpdate(
+        string CampaignResourceName,
+        string BudgetResourceName,
+        bool ExplicitlyShared);
 }

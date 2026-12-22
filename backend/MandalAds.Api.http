@@ -10,3 +10,17 @@ GET {{MandalAds.Api_HostAddress}}/api/google-ads/connect
 Accept: text/html
 
 ###
+
+# Replace the IDs with values returned by /api/google-ads/accounts and
+# /api/google-ads/campaigns/{customerId}.
+PUT {{MandalAds.Api_HostAddress}}/api/google-ads/campaigns/123456789
+Content-Type: application/json
+
+{
+  "customerId": "1234567890",
+  "name": "Updated campaign name",
+  "status": "PAUSED",
+  "budgetMicros": 10000000
+}
+
+###

@@ -259,4 +259,86 @@ public sealed class GoogleAdsController : ControllerBase
                 statusCode: exception.StatusCode);
         }
     }
+
+    [HttpPut("campaigns/{id}")]
+    [ProducesResponseType(
+        typeof(GoogleAdsCampaignUpdateResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> UpdateCampaign(
+        string id,
+        [FromBody] UpdateGoogleAdsCampaignRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(id) ||
+            id.Length > 20 ||
+            !id.All(character => character is >= '0' and <= '9'))
+        {
+            return Problem(
+                title: "Invalid campaign ID",
+                detail: "Campaign ID must contain only digits.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (request.Name is null &&
+            request.Status is null &&
+            request.BudgetMicros is null)
+        {
+            return Problem(
+                title: "No campaign changes provided",
+                detail: "Provide at least one of name, status, or budgetMicros.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (request.Name is not null &&
+            string.IsNullOrWhiteSpace(request.Name))
+        {
+            return Problem(
+                title: "Invalid campaign name",
+                detail: "Campaign name cannot be empty.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (request.Status is not null &&
+            request.Status is not ("ENABLED" or "PAUSED"))
+        {
+            return Problem(
+                title: "Invalid campaign status",
+                detail: "Status must be ENABLED or PAUSED.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (request.BudgetMicros is <= 0)
+        {
+            return Problem(
+                title: "Invalid campaign budget",
+                detail: "BudgetMicros must be greater than zero.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        try
+        {
+            await _googleAdsApiService.UpdateCampaignAsync(
+                id,
+                request,
+                cancellationToken);
+
+            return Ok(new GoogleAdsCampaignUpdateResponse(
+                id,
+                "Campaign updated successfully."));
+        }
+        catch (GoogleAdsApiException exception)
+        {
+            return Problem(
+                title: "Google Ads campaign update failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
+    }
 }
