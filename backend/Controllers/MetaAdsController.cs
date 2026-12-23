@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using MandalAds.Api.DTOs;
 using MandalAds.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
@@ -13,13 +14,16 @@ public sealed class MetaAdsController : ControllerBase
     private const string StateCookieName = "meta-ads-oauth-state";
     private readonly IConfiguration _configuration;
     private readonly IMetaAdsOAuthService _metaAdsOAuthService;
+    private readonly IMetaAdsApiService _metaAdsApiService;
 
     public MetaAdsController(
         IConfiguration configuration,
-        IMetaAdsOAuthService metaAdsOAuthService)
+        IMetaAdsOAuthService metaAdsOAuthService,
+        IMetaAdsApiService metaAdsApiService)
     {
         _configuration = configuration;
         _metaAdsOAuthService = metaAdsOAuthService;
+        _metaAdsApiService = metaAdsApiService;
     }
 
     [HttpGet("connect")]
@@ -147,6 +151,33 @@ public sealed class MetaAdsController : ControllerBase
                 detail: "The account was connected, but MetaAds:FrontendUrl is not configured.",
                 statusCode: StatusCodes.Status503ServiceUnavailable)
             : Redirect(connectedRedirect);
+    }
+
+    [HttpGet("accounts")]
+    [ProducesResponseType(typeof(MetaAdsAccountsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetAccounts(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var accounts = await _metaAdsApiService.ListAccountsAsync(
+                cancellationToken);
+            return Ok(new MetaAdsAccountsResponse(accounts));
+        }
+        catch (MetaAdsApiException exception)
+        {
+            return Problem(
+                title: "Meta Ads account request failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
     }
 
     private string? GetFrontendRedirectUrl(string result)

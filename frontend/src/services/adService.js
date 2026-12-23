@@ -21,6 +21,14 @@ export const createCampaign = async (payload) => {
 export const getGoogleAdsConnectUrl = () =>
   `${api.defaults.baseURL}/google-ads/connect`;
 
+export const getMetaAdsConnectUrl = () =>
+  `${api.defaults.baseURL}/meta-ads/connect`;
+
+export const getMetaAdsAccounts = async () => {
+  const response = await api.get("/meta-ads/accounts");
+  return response.data;
+};
+
 export const getGoogleAdsAccounts = async () => {
   const response = await api.get("/google-ads/accounts");
   return response.data;

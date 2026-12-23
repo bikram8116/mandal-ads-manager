@@ -24,8 +24,13 @@ export default function Platforms() {
       title: platform.name,
       route: platform.route,
       mark: platform.mark,
-      status: "UI preview",
-      action: `Explore ${platform.name}`,
+      features: platform.id === "meta"
+        ? ["Connect a Meta Ads account", "View accessible ad accounts"]
+        : platform.features,
+      status: platform.id === "meta" ? "Workspace ready" : "UI preview",
+      action: platform.id === "meta"
+        ? "Open Meta Ads"
+        : `Explore ${platform.name}`,
     })),
   ];
 
@@ -47,7 +52,7 @@ export default function Platforms() {
               <div className={`platform-logo platform-logo-${platform.theme}`}>
                 {platform.mark}
               </div>
-              {platform.id === "google" ? (
+              {platform.id === "google" || platform.id === "meta" ? (
                 <span className="platform-status"><span className="status-dot" /> {platform.status}</span>
               ) : (
                 <span className="preview-status"><span /> {platform.status}</span>
@@ -73,7 +78,7 @@ export default function Platforms() {
 
       <div className="platform-footnote">
         <span className="footnote-icon" aria-hidden="true">✦</span>
-        <span><strong>One workspace, more reach.</strong> Connect Google Ads to view and manage live campaigns; other platform screens are previews.</span>
+        <span><strong>One workspace, more reach.</strong> Connect Google Ads or Meta Ads to access live accounts; other platform screens are previews.</span>
       </div>
     </div>
   );

@@ -52,7 +52,9 @@ function App() {
                   {platform.mark}
                 </span>
                 <span>{platform.name}</span>
-                <span className="nav-soon">Preview</span>
+                {platform.id !== "meta" && (
+                  <span className="nav-soon">Preview</span>
+                )}
               </NavLink>
             ))}
           </nav>

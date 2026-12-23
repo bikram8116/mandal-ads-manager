@@ -6,6 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The Meta token endpoint requires credentials in the query string.
+builder.Logging.AddFilter(
+    "System.Net.Http.HttpClient.IMetaAdsOAuthService",
+    LogLevel.None);
+
 builder.Services.AddControllers();
 
 builder.Services.AddEndpointsApiExplorer();
@@ -17,6 +22,7 @@ builder.Services.AddDataProtection();
 builder.Services.AddHttpClient<IGoogleAdsOAuthService, GoogleAdsOAuthService>();
 builder.Services.AddHttpClient<IGoogleAdsApiService, GoogleAdsApiService>();
 builder.Services.AddHttpClient<IMetaAdsOAuthService, MetaAdsOAuthService>();
+builder.Services.AddHttpClient<IMetaAdsApiService, MetaAdsApiService>();
 
 builder.Services.AddCors(options =>
 {

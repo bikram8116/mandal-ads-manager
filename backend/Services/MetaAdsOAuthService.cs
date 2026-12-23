@@ -44,7 +44,7 @@ public sealed class MetaAdsOAuthService : IMetaAdsOAuthService
             !Uri.TryCreate(redirectUri, UriKind.Absolute, out var callbackUri) ||
             (callbackUri.Scheme != Uri.UriSchemeHttp &&
              callbackUri.Scheme != Uri.UriSchemeHttps) ||
-            !IsValidGraphApiVersion(graphApiVersion))
+            !MetaAdsGraphApiVersion.IsValid(graphApiVersion))
         {
             throw new MetaAdsOAuthException(
                 "Set MetaAds:AppId, MetaAds:AppSecret, a valid HTTP or HTTPS MetaAds:RedirectUri, and a valid MetaAds:GraphApiVersion.",
@@ -161,21 +161,6 @@ public sealed class MetaAdsOAuthService : IMetaAdsOAuthService
                 tokenResponse.AccessToken,
                 tokenResponse.ExpiresIn);
         }
-    }
-
-    private static bool IsValidGraphApiVersion(string? version)
-    {
-        if (string.IsNullOrWhiteSpace(version) ||
-            version[0] != 'v')
-        {
-            return false;
-        }
-
-        var parts = version[1..].Split('.');
-        return parts.Length == 2 &&
-               parts.All(part =>
-                   part.Length > 0 &&
-                   part.All(character => character is >= '0' and <= '9'));
     }
 
     private sealed record MetaOAuthTokenResponse(
