@@ -4,6 +4,8 @@ namespace MandalAds.Api.Services;
 
 public interface IMetaAdsApiService
 {
+    Task DisconnectAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<MetaAdsAccountResponse>> ListAccountsAsync(
         CancellationToken cancellationToken);
 

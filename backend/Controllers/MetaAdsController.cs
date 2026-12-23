@@ -180,6 +180,16 @@ public sealed class MetaAdsController : ControllerBase
         }
     }
 
+    [HttpDelete("disconnect")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> Disconnect(
+        CancellationToken cancellationToken)
+    {
+        await _metaAdsApiService.DisconnectAsync(cancellationToken);
+        return NoContent();
+    }
+
     [HttpGet("campaigns")]
     [ProducesResponseType(
         typeof(MetaAdsCampaignsResponse),

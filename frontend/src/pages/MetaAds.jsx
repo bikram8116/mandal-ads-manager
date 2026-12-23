@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   createMetaAdsCampaign,
+  disconnectMetaAds,
   getMetaAdsAccounts,
   getMetaAdsCampaigns,
   getMetaAdsConnectUrl,
@@ -107,6 +108,7 @@ export default function MetaAds() {
   const [accounts, setAccounts] = useState([]);
   const [selectedAccount, setSelectedAccount] = useState("");
   const [connectionState, setConnectionState] = useState("loading");
+  const [disconnecting, setDisconnecting] = useState(false);
   const [pageError, setPageError] = useState("");
   const [notice, setNotice] = useState(getOAuthNotice);
   const [campaignResult, setCampaignResult] = useState(null);
@@ -159,6 +161,31 @@ export default function MetaAds() {
     setPageError("");
     void loadAccounts();
   }, [loadAccounts]);
+
+  const handleDisconnect = async () => {
+    const confirmed = window.confirm(
+      "Disconnect Meta Ads? This removes the saved access token from this workspace but does not revoke permissions in Meta."
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    setDisconnecting(true);
+    setPageError("");
+    try {
+      await disconnectMetaAds();
+      setAccounts([]);
+      setSelectedAccount("");
+      setCampaignResult(null);
+      setReportResult(null);
+      setConnectionState("disconnected");
+      setNotice("Meta Ads account disconnected.");
+    } catch (error) {
+      setPageError(getErrorMessage(error));
+    } finally {
+      setDisconnecting(false);
+    }
+  };
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("metaAds")) {
@@ -367,10 +394,24 @@ export default function MetaAds() {
             className="google-secondary-button"
             type="button"
             onClick={refreshAccounts}
-            disabled={connectionState === "loading"}
+            disabled={connectionState === "loading" || disconnecting}
           >
-            {connectionState === "loading" ? "Checking..." : "Refresh"}
+            {connectionState === "loading"
+              ? "Checking..."
+              : disconnecting
+                ? "Disconnecting..."
+                : "Refresh"}
           </button>
+          {(connected || connectionState === "error") && (
+            <button
+              className="google-secondary-button meta-disconnect-button"
+              type="button"
+              onClick={handleDisconnect}
+              disabled={disconnecting}
+            >
+              {disconnecting ? "Disconnecting..." : "Disconnect"}
+            </button>
+          )}
         </div>
       </header>
 

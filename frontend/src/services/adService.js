@@ -29,6 +29,10 @@ export const getMetaAdsAccounts = async () => {
   return response.data;
 };
 
+export const disconnectMetaAds = async () => {
+  await api.delete("/meta-ads/disconnect");
+};
+
 export const getMetaAdsCampaigns = async (accountId) => {
   const response = await api.get("/meta-ads/campaigns", {
     params: { accountId },

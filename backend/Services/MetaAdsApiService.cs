@@ -60,6 +60,22 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
             "MandalAds.MetaAds.AccessToken.v1");
     }
 
+    public async Task DisconnectAsync(CancellationToken cancellationToken)
+    {
+        var connection = await _db.MetaAdsConnections
+            .SingleOrDefaultAsync(
+                item => item.Id == ConnectionId,
+                cancellationToken);
+
+        if (connection is null)
+        {
+            return;
+        }
+
+        _db.MetaAdsConnections.Remove(connection);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<MetaAdsAccountResponse>> ListAccountsAsync(
         CancellationToken cancellationToken)
     {

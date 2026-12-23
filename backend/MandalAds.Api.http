@@ -24,6 +24,11 @@ Accept: application/json
 
 ###
 
+# Removes the Meta access token saved by this application.
+DELETE {{MandalAds.Api_HostAddress}}/api/meta-ads/disconnect
+
+###
+
 # Replace act_1234567890 with an ID returned by /api/meta-ads/accounts.
 GET {{MandalAds.Api_HostAddress}}/api/meta-ads/campaigns?accountId=act_1234567890
 Accept: application/json
