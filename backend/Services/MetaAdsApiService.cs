@@ -33,6 +33,15 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
             "FINANCIAL_PRODUCTS_SERVICES",
             "ISSUES_ELECTIONS_POLITICS"
         };
+    private static readonly HashSet<string> SupportedReportDatePresets =
+        new(StringComparer.Ordinal)
+        {
+            "last_7d",
+            "last_30d",
+            "last_90d",
+            "this_month",
+            "last_month"
+        };
     private readonly HttpClient _httpClient;
     private readonly AdsDbContext _db;
     private readonly IConfiguration _configuration;
@@ -178,6 +187,88 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         }
 
         return campaigns;
+    }
+
+    public async Task<IReadOnlyList<MetaAdsCampaignInsightResponse>>
+        GetCampaignInsightsAsync(
+            string accountId,
+            string datePreset,
+            CancellationToken cancellationToken)
+    {
+        var graphAccountId = NormalizeAccountId(accountId);
+        var normalizedDatePreset = datePreset.Trim().ToLowerInvariant();
+        if (!SupportedReportDatePresets.Contains(normalizedDatePreset))
+        {
+            throw new MetaAdsApiException(
+                "datePreset must be one of: last_7d, last_30d, last_90d, this_month, or last_month.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var accessToken = await GetAccessTokenAsync(cancellationToken);
+        var graphApiVersion = GetGraphApiVersion();
+        var endpoint =
+            $"https://graph.facebook.com/{graphApiVersion}/{graphAccountId}/insights";
+        var insights = new List<MetaAdsCampaignInsightResponse>();
+        var seenCursors = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+
+        while (true)
+        {
+            var query = new Dictionary<string, string?>
+            {
+                ["level"] = "campaign",
+                ["date_preset"] = normalizedDatePreset,
+                ["fields"] = "campaign_id,campaign_name,impressions,reach,clicks,spend,cpc,ctr,frequency,date_start,date_stop",
+                ["limit"] = "100"
+            };
+            if (cursor is not null)
+            {
+                query["after"] = cursor;
+            }
+
+            var page = await GetCampaignInsightPageAsync(
+                QueryHelpers.AddQueryString(endpoint, query),
+                accessToken,
+                cancellationToken);
+
+            foreach (var insight in page.Data)
+            {
+                if (string.IsNullOrWhiteSpace(insight.CampaignId))
+                {
+                    throw new MetaAdsApiException(
+                        "Meta returned campaign insights without a campaign ID.",
+                        StatusCodes.Status502BadGateway);
+                }
+
+                insights.Add(new MetaAdsCampaignInsightResponse(
+                    insight.CampaignId,
+                    insight.CampaignName,
+                    insight.Impressions,
+                    insight.Reach,
+                    insight.Clicks,
+                    insight.Spend,
+                    insight.CostPerClick,
+                    insight.ClickThroughRate,
+                    insight.Frequency,
+                    insight.DateStart,
+                    insight.DateStop));
+            }
+
+            cursor = page.Paging?.Cursors?.After;
+            if (string.IsNullOrWhiteSpace(cursor))
+            {
+                break;
+            }
+
+            if (!seenCursors.Add(cursor))
+            {
+                throw new MetaAdsApiException(
+                    "Meta returned a repeated campaign insights page cursor.",
+                    StatusCodes.Status502BadGateway);
+            }
+        }
+
+        return insights;
     }
 
     public async Task<MetaAdsCampaignResponse> CreateCampaignAsync(
@@ -420,6 +511,54 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         }
 
         return new MetaCampaignPage(campaigns, page.Paging);
+    }
+
+    private async Task<MetaCampaignInsightPage> GetCampaignInsightPageAsync(
+        string requestUri,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", accessToken);
+
+        using var response = await SendGraphApiRequestAsync(
+            request,
+            "Could not reach the Meta Graph API.",
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateGraphApiExceptionAsync(
+                response,
+                "Meta rejected the campaign insights request.",
+                cancellationToken);
+        }
+
+        MetaCampaignInsightPage? page;
+        try
+        {
+            page = await response.Content
+                .ReadFromJsonAsync<MetaCampaignInsightPage>(
+                    cancellationToken: cancellationToken);
+        }
+        catch (JsonException exception)
+        {
+            throw new MetaAdsApiException(
+                "Meta returned an invalid campaign insights response.",
+                StatusCodes.Status502BadGateway,
+                exception);
+        }
+
+        var data = page?.Data;
+        if (page is null || data is null)
+        {
+            throw new MetaAdsApiException(
+                "Meta's campaign insights response did not contain data.",
+                StatusCodes.Status502BadGateway);
+        }
+
+        return new MetaCampaignInsightPage(data, page.Paging);
     }
 
     private async Task<string> GetAccessTokenAsync(
@@ -748,6 +887,37 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         [property: JsonPropertyName("status")] string? Status,
         [property: JsonPropertyName("effective_status")] string? EffectiveStatus,
         [property: JsonPropertyName("created_time")] string? CreatedTime);
+
+    private sealed record MetaCampaignInsightPage(
+        [property: JsonPropertyName("data")] List<MetaCampaignInsight> Data,
+        [property: JsonPropertyName("paging")] MetaPaging? Paging);
+
+    private sealed record MetaCampaignInsight(
+        [property: JsonPropertyName("campaign_id")] string? CampaignId,
+        [property: JsonPropertyName("campaign_name")] string? CampaignName,
+        [property: JsonPropertyName("impressions")]
+        [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        long? Impressions,
+        [property: JsonPropertyName("reach")]
+        [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        long? Reach,
+        [property: JsonPropertyName("clicks")]
+        [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        long? Clicks,
+        [property: JsonPropertyName("spend")]
+        [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        decimal? Spend,
+        [property: JsonPropertyName("cpc")]
+        [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        decimal? CostPerClick,
+        [property: JsonPropertyName("ctr")]
+        [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        decimal? ClickThroughRate,
+        [property: JsonPropertyName("frequency")]
+        [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        decimal? Frequency,
+        [property: JsonPropertyName("date_start")] string? DateStart,
+        [property: JsonPropertyName("date_stop")] string? DateStop);
 
     private sealed record MetaCampaignCreateResult(
         [property: JsonPropertyName("id")] string? Id);

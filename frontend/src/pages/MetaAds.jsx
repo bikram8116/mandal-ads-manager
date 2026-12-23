@@ -4,6 +4,7 @@ import {
   getMetaAdsAccounts,
   getMetaAdsCampaigns,
   getMetaAdsConnectUrl,
+  getMetaAdsReports,
   updateMetaAdsCampaign,
 } from "../services/adService";
 
@@ -27,6 +28,14 @@ const specialAdCategories = [
     value: "ISSUES_ELECTIONS_POLITICS",
     label: "Social issues, elections, or politics",
   },
+];
+
+const reportPeriods = [
+  { value: "last_7d", label: "Last 7 days" },
+  { value: "last_30d", label: "Last 30 days" },
+  { value: "last_90d", label: "Last 90 days" },
+  { value: "this_month", label: "This month" },
+  { value: "last_month", label: "Last month" },
 ];
 
 const createCampaignForm = () => ({
@@ -79,6 +88,21 @@ function formatCampaignValue(value) {
   return value ? value.replaceAll("_", " ") : "—";
 }
 
+function formatMetric(value, maximumFractionDigits = 0) {
+  const number = Number(value);
+  return Number.isFinite(number)
+    ? number.toLocaleString(undefined, { maximumFractionDigits })
+    : "—";
+}
+
+function formatSpend(value, currency) {
+  if (value == null) {
+    return "—";
+  }
+
+  return `${currency ? `${currency} ` : ""}${formatMetric(value, 2)}`;
+}
+
 export default function MetaAds() {
   const [accounts, setAccounts] = useState([]);
   const [selectedAccount, setSelectedAccount] = useState("");
@@ -87,6 +111,9 @@ export default function MetaAds() {
   const [notice, setNotice] = useState(getOAuthNotice);
   const [campaignResult, setCampaignResult] = useState(null);
   const [reloadCampaigns, setReloadCampaigns] = useState(0);
+  const [reportDatePreset, setReportDatePreset] = useState("last_30d");
+  const [reportResult, setReportResult] = useState(null);
+  const [reloadReports, setReloadReports] = useState(0);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [campaignForm, setCampaignForm] = useState(createCampaignForm);
   const [creatingCampaign, setCreatingCampaign] = useState(false);
@@ -175,6 +202,43 @@ export default function MetaAds() {
     };
   }, [selectedAccount, reloadCampaigns]);
 
+  useEffect(() => {
+    if (!selectedAccount) {
+      return undefined;
+    }
+
+    let isCurrent = true;
+    getMetaAdsReports(selectedAccount, reportDatePreset)
+      .then((response) => {
+        if (isCurrent) {
+          setReportResult({
+            accountId: selectedAccount,
+            datePreset: reportDatePreset,
+            requestId: reloadReports,
+            insights: Array.isArray(response.insights)
+              ? response.insights
+              : [],
+            error: "",
+          });
+        }
+      })
+      .catch((error) => {
+        if (isCurrent) {
+          setReportResult({
+            accountId: selectedAccount,
+            datePreset: reportDatePreset,
+            requestId: reloadReports,
+            insights: [],
+            error: getErrorMessage(error),
+          });
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [selectedAccount, reportDatePreset, reloadReports]);
+
   const connected = connectionState === "connected";
   const selectedAccountDetails = accounts.find(
     (account) => account.id === selectedAccount
@@ -185,6 +249,24 @@ export default function MetaAds() {
   const campaigns = campaignResultIsCurrent ? campaignResult.campaigns : [];
   const campaignsError = campaignResultIsCurrent ? campaignResult.error : "";
   const campaignsLoading = Boolean(selectedAccount) && !campaignResultIsCurrent;
+  const reportResultIsCurrent =
+    reportResult?.accountId === selectedAccount &&
+    reportResult.datePreset === reportDatePreset &&
+    reportResult.requestId === reloadReports;
+  const reports = reportResultIsCurrent ? reportResult.insights : [];
+  const reportsError = reportResultIsCurrent ? reportResult.error : "";
+  const reportsLoading = Boolean(selectedAccount) && !reportResultIsCurrent;
+  const reportTotals = reports.reduce(
+    (totals, report) => ({
+      impressions: totals.impressions + (Number(report.impressions) || 0),
+      clicks: totals.clicks + (Number(report.clicks) || 0),
+      spend: totals.spend + (Number(report.spend) || 0),
+    }),
+    { impressions: 0, clicks: 0, spend: 0 }
+  );
+  const reportCtr = reportTotals.impressions
+    ? (reportTotals.clicks / reportTotals.impressions) * 100
+    : 0;
 
   const updateCampaignForm = (key, value) => {
     setCampaignForm((current) => ({ ...current, [key]: value }));
@@ -507,6 +589,133 @@ export default function MetaAds() {
               </tbody>
             </table>
           </div>
+        )}
+      </section>
+
+      <section className="google-campaign-card">
+        <div className="google-section-heading">
+          <div>
+            <span className="google-section-kicker">PERFORMANCE</span>
+            <h2>Campaign insights</h2>
+          </div>
+          <div className="google-dashboard-actions meta-report-controls">
+            <label className="google-account-picker">
+              <span className="visually-hidden">Reporting period</span>
+              <select
+                className="google-input"
+                value={reportDatePreset}
+                onChange={(event) => setReportDatePreset(event.target.value)}
+                disabled={!selectedAccount}
+              >
+                {reportPeriods.map((period) => (
+                  <option key={period.value} value={period.value}>
+                    {period.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="google-secondary-button"
+              type="button"
+              onClick={() => setReloadReports((current) => current + 1)}
+              disabled={!selectedAccount || reportsLoading}
+            >
+              {reportsLoading ? "Loading..." : "Refresh insights"}
+            </button>
+          </div>
+        </div>
+
+        {!selectedAccount ? (
+          <div className="google-empty-state">
+            <strong>Connect and select an account</strong>
+            <span>Campaign performance metrics will appear here.</span>
+          </div>
+        ) : reportsError ? (
+          <div className="google-error google-table-message" role="alert">
+            {reportsError}
+          </div>
+        ) : reportsLoading ? (
+          <div className="google-table-message google-muted-copy" role="status">
+            Loading campaign insights…
+          </div>
+        ) : reports.length === 0 ? (
+          <div className="google-empty-state">
+            <strong>No campaign insights found</strong>
+            <span>
+              Meta returned no delivery data for this account and reporting period.
+            </span>
+          </div>
+        ) : (
+          <>
+            <div className="meta-insights-summary">
+              <article className="meta-insight-card">
+                <span>SPEND</span>
+                <strong>
+                  {formatSpend(reportTotals.spend, selectedAccountDetails?.currency)}
+                </strong>
+              </article>
+              <article className="meta-insight-card">
+                <span>IMPRESSIONS</span>
+                <strong>{formatMetric(reportTotals.impressions)}</strong>
+              </article>
+              <article className="meta-insight-card">
+                <span>CLICKS</span>
+                <strong>{formatMetric(reportTotals.clicks)}</strong>
+              </article>
+              <article className="meta-insight-card">
+                <span>OVERALL CTR</span>
+                <strong>{formatMetric(reportCtr, 2)}%</strong>
+              </article>
+            </div>
+            <div className="google-live-table-wrap">
+              <table className="campaign-table google-live-table meta-insights-table">
+                <thead>
+                  <tr>
+                    <th>Campaign</th>
+                    <th>Impressions</th>
+                    <th>Reach</th>
+                    <th>Clicks</th>
+                    <th>Spend</th>
+                    <th>CPC</th>
+                    <th>CTR</th>
+                    <th>Frequency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reports.map((report) => (
+                    <tr key={report.campaignId}>
+                      <td>
+                        <strong className="google-live-campaign-name">
+                          {report.campaignName || "Untitled campaign"}
+                        </strong>
+                        <span className="google-campaign-id">
+                          ID {report.campaignId}
+                        </span>
+                      </td>
+                      <td>{formatMetric(report.impressions)}</td>
+                      <td>{formatMetric(report.reach)}</td>
+                      <td>{formatMetric(report.clicks)}</td>
+                      <td>
+                        {formatSpend(report.spend, selectedAccountDetails?.currency)}
+                      </td>
+                      <td>
+                        {formatSpend(
+                          report.costPerClick,
+                          selectedAccountDetails?.currency
+                        )}
+                      </td>
+                      <td>
+                        {report.clickThroughRate == null
+                          ? "—"
+                          : `${formatMetric(report.clickThroughRate, 2)}%`}
+                      </td>
+                      <td>{formatMetric(report.frequency, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

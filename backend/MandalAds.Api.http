@@ -30,6 +30,12 @@ Accept: application/json
 
 ###
 
+# Get campaign-level insights for the selected account and reporting period.
+GET {{MandalAds.Api_HostAddress}}/api/meta-ads/reports?accountId=act_1234567890&datePreset=last_30d
+Accept: application/json
+
+###
+
 # Campaigns are created paused by default; include the categories that apply.
 POST {{MandalAds.Api_HostAddress}}/api/meta-ads/campaigns
 Content-Type: application/json

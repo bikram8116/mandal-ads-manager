@@ -11,6 +11,11 @@ public interface IMetaAdsApiService
         string accountId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<MetaAdsCampaignInsightResponse>> GetCampaignInsightsAsync(
+        string accountId,
+        string datePreset,
+        CancellationToken cancellationToken);
+
     Task<MetaAdsCampaignResponse> CreateCampaignAsync(
         CreateMetaAdsCampaignRequest request,
         CancellationToken cancellationToken);

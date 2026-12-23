@@ -36,6 +36,13 @@ export const getMetaAdsCampaigns = async (accountId) => {
   return response.data;
 };
 
+export const getMetaAdsReports = async (accountId, datePreset) => {
+  const response = await api.get("/meta-ads/reports", {
+    params: { accountId, datePreset },
+  });
+  return response.data;
+};
+
 export const createMetaAdsCampaign = async (payload) => {
   const response = await api.post("/meta-ads/campaigns", payload);
   return response.data;

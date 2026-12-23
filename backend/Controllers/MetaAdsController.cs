@@ -283,6 +283,44 @@ public sealed class MetaAdsController : ControllerBase
         }
     }
 
+    [HttpGet("reports")]
+    [ProducesResponseType(
+        typeof(MetaAdsCampaignInsightsResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetReports(
+        [FromQuery] string? accountId,
+        [FromQuery] string? datePreset,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var selectedDatePreset =
+                string.IsNullOrWhiteSpace(datePreset) ? "last_30d" : datePreset;
+            var insights = await _metaAdsApiService.GetCampaignInsightsAsync(
+                accountId ?? string.Empty,
+                selectedDatePreset,
+                cancellationToken);
+            return Ok(new MetaAdsCampaignInsightsResponse(
+                selectedDatePreset.Trim().ToLowerInvariant(),
+                insights));
+        }
+        catch (MetaAdsApiException exception)
+        {
+            return Problem(
+                title: "Meta Ads campaign insights request failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
+    }
+
     private string? GetFrontendRedirectUrl(string result)
     {
         var frontendUrl = _configuration["MetaAds:FrontendUrl"];
