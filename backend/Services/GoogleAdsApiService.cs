@@ -40,14 +40,12 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
     {
         var clientId = _configuration["GoogleAds:ClientId"];
         var clientSecret = _configuration["GoogleAds:ClientSecret"];
-        var developerToken = _configuration["GoogleAds:DeveloperToken"];
 
         if (string.IsNullOrWhiteSpace(clientId) ||
-            string.IsNullOrWhiteSpace(clientSecret) ||
-            string.IsNullOrWhiteSpace(developerToken))
+     string.IsNullOrWhiteSpace(clientSecret))
         {
             throw new GoogleAdsApiException(
-                "Set GoogleAds:ClientId, GoogleAds:ClientSecret, and GoogleAds:DeveloperToken.",
+                "Set GoogleAds:ClientId and GoogleAds:ClientSecret.",
                 StatusCodes.Status503ServiceUnavailable);
         }
 
@@ -61,7 +59,6 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
             GoogleAdsApiEndpoint);
         request.Headers.Authorization =
             new AuthenticationHeaderValue("Bearer", accessToken);
-        request.Headers.Add("developer-token", developerToken);
 
         HttpResponseMessage response;
         try
@@ -82,8 +79,11 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
         {
             if (!response.IsSuccessStatusCode)
             {
+                var errorDetail = await ReadGoogleAdsErrorDetailAsync(
+                    response,
+                    cancellationToken);
                 throw new GoogleAdsApiException(
-                    $"Google Ads API rejected the request (HTTP {(int)response.StatusCode}). Check the developer token and account access.",
+                    errorDetail,
                     StatusCodes.Status502BadGateway);
             }
 
@@ -127,13 +127,11 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
 
         var clientId = _configuration["GoogleAds:ClientId"];
         var clientSecret = _configuration["GoogleAds:ClientSecret"];
-        var developerToken = _configuration["GoogleAds:DeveloperToken"];
         if (string.IsNullOrWhiteSpace(clientId) ||
-            string.IsNullOrWhiteSpace(clientSecret) ||
-            string.IsNullOrWhiteSpace(developerToken))
+     string.IsNullOrWhiteSpace(clientSecret))
         {
             throw new GoogleAdsApiException(
-                "Set GoogleAds:ClientId, GoogleAds:ClientSecret, and GoogleAds:DeveloperToken.",
+                "Set GoogleAds:ClientId and GoogleAds:ClientSecret.",
                 StatusCodes.Status503ServiceUnavailable);
         }
 
@@ -164,7 +162,6 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
         };
         request.Headers.Authorization =
             new AuthenticationHeaderValue("Bearer", accessToken);
-        request.Headers.Add("developer-token", developerToken);
 
         HttpResponseMessage response;
         try
@@ -185,8 +182,11 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
         {
             if (!response.IsSuccessStatusCode)
             {
+                var errorDetail = await ReadGoogleAdsErrorDetailAsync(
+                    response,
+                    cancellationToken);
                 throw new GoogleAdsApiException(
-                    $"Google Ads API rejected the campaign request (HTTP {(int)response.StatusCode}). Check the customer ID, developer token, and account access.",
+                    errorDetail,
                     StatusCodes.Status502BadGateway);
             }
 
@@ -230,13 +230,11 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
 
         var clientId = _configuration["GoogleAds:ClientId"];
         var clientSecret = _configuration["GoogleAds:ClientSecret"];
-        var developerToken = _configuration["GoogleAds:DeveloperToken"];
         if (string.IsNullOrWhiteSpace(clientId) ||
-            string.IsNullOrWhiteSpace(clientSecret) ||
-            string.IsNullOrWhiteSpace(developerToken))
+            string.IsNullOrWhiteSpace(clientSecret))
         {
             throw new GoogleAdsApiException(
-                "Set GoogleAds:ClientId, GoogleAds:ClientSecret, and GoogleAds:DeveloperToken.",
+                "Set GoogleAds:ClientId and GoogleAds:ClientSecret.",
                 StatusCodes.Status503ServiceUnavailable);
         }
 
@@ -246,11 +244,10 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
             cancellationToken);
         var customerId = request.CustomerId;
         var campaign = await GetCampaignForUpdateAsync(
-            customerId,
-            campaignId,
-            accessToken,
-            developerToken,
-            cancellationToken);
+    customerId,
+    campaignId,
+    accessToken,
+    cancellationToken);
         var operations = new List<object>();
 
         if (request.Name is not null || request.Status is not null)
@@ -319,25 +316,26 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
         };
 
         using var mutateResponse = await SendGoogleAdsRequestAsync(
-            mutateRequest,
-            accessToken,
-            developerToken,
-            cancellationToken);
+    mutateRequest,
+    accessToken,
+    cancellationToken);
 
         if (!mutateResponse.IsSuccessStatusCode)
         {
+            var errorDetail = await ReadGoogleAdsErrorDetailAsync(
+                mutateResponse,
+                cancellationToken);
             throw new GoogleAdsApiException(
-                $"Google Ads API rejected the campaign update (HTTP {(int)mutateResponse.StatusCode}). Check the campaign, budget, and account access.",
+                errorDetail,
                 StatusCodes.Status502BadGateway);
         }
     }
 
     private async Task<CampaignForUpdate> GetCampaignForUpdateAsync(
-        string customerId,
-        string campaignId,
-        string accessToken,
-        string developerToken,
-        CancellationToken cancellationToken)
+    string customerId,
+    string campaignId,
+    string accessToken,
+    CancellationToken cancellationToken)
     {
         var query = $"""
             SELECT
@@ -360,15 +358,17 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
         };
 
         using var response = await SendGoogleAdsRequestAsync(
-            request,
-            accessToken,
-            developerToken,
-            cancellationToken);
+    request,
+    accessToken,
+    cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
+            var errorDetail = await ReadGoogleAdsErrorDetailAsync(
+                response,
+                cancellationToken);
             throw new GoogleAdsApiException(
-                $"Google Ads API could not retrieve the campaign (HTTP {(int)response.StatusCode}). Check the campaign and account access.",
+                errorDetail,
                 StatusCodes.Status502BadGateway);
         }
 
@@ -414,18 +414,18 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
     }
 
     private async Task<HttpResponseMessage> SendGoogleAdsRequestAsync(
-        HttpRequestMessage request,
-        string accessToken,
-        string developerToken,
-        CancellationToken cancellationToken)
+     HttpRequestMessage request,
+     string accessToken,
+     CancellationToken cancellationToken)
     {
         request.Headers.Authorization =
             new AuthenticationHeaderValue("Bearer", accessToken);
-        request.Headers.Add("developer-token", developerToken);
 
         try
         {
-            return await _httpClient.SendAsync(request, cancellationToken);
+            return await _httpClient.SendAsync(
+                request,
+                cancellationToken);
         }
         catch (HttpRequestException exception)
         {
@@ -433,6 +433,104 @@ public sealed class GoogleAdsApiService : IGoogleAdsApiService
                 "Could not reach the Google Ads API.",
                 StatusCodes.Status502BadGateway,
                 exception);
+        }
+    }
+
+    private static async Task<string> ReadGoogleAdsErrorDetailAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(
+                cancellationToken);
+            using var document = await JsonDocument.ParseAsync(
+                stream,
+                cancellationToken: cancellationToken);
+
+            if (!document.RootElement.TryGetProperty("error", out var error))
+            {
+                return $"Google Ads API returned HTTP {(int)response.StatusCode} without error details.";
+            }
+
+            var messages = new List<string>();
+            if (error.TryGetProperty("message", out var topLevelMessage) &&
+                topLevelMessage.ValueKind == JsonValueKind.String)
+            {
+                var message = topLevelMessage.GetString();
+                if (!string.IsNullOrWhiteSpace(message))
+                {
+                    messages.Add(message);
+                }
+            }
+
+            if (error.TryGetProperty("details", out var details) &&
+                details.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var detail in details.EnumerateArray())
+                {
+                    if (!detail.TryGetProperty("errors", out var errors) ||
+                        errors.ValueKind != JsonValueKind.Array)
+                    {
+                        continue;
+                    }
+
+                    foreach (var item in errors.EnumerateArray())
+                    {
+                        if (item.TryGetProperty("message", out var itemMessage) &&
+                            itemMessage.ValueKind == JsonValueKind.String)
+                        {
+                            var message = itemMessage.GetString();
+                            if (!string.IsNullOrWhiteSpace(message) &&
+                                !messages.Contains(message, StringComparer.Ordinal))
+                            {
+                                messages.Add(message);
+                            }
+                        }
+
+                        if (!item.TryGetProperty("errorCode", out var errorCode) ||
+                            errorCode.ValueKind != JsonValueKind.Object)
+                        {
+                            continue;
+                        }
+
+                        foreach (var code in errorCode.EnumerateObject())
+                        {
+                            if (code.Value.ValueKind == JsonValueKind.String)
+                            {
+                                var codeValue = code.Value.GetString();
+                                if (!string.IsNullOrWhiteSpace(codeValue))
+                                {
+                                    messages.Add($"{code.Name}: {codeValue}");
+                                }
+                            }
+                            else if (code.Value.ValueKind == JsonValueKind.Object)
+                            {
+                                foreach (var nestedCode in code.Value.EnumerateObject())
+                                {
+                                    if (nestedCode.Value.ValueKind == JsonValueKind.String &&
+                                        !string.IsNullOrWhiteSpace(nestedCode.Value.GetString()))
+                                    {
+                                        messages.Add(
+                                            $"{code.Name}.{nestedCode.Name}: {nestedCode.Value.GetString()}");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            var uniqueMessages = messages
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            return uniqueMessages.Length == 0
+                ? $"Google Ads API returned HTTP {(int)response.StatusCode} without a readable error message."
+                : $"Google Ads API returned HTTP {(int)response.StatusCode}: {string.Join(" | ", uniqueMessages)}";
+        }
+        catch (JsonException)
+        {
+            return $"Google Ads API returned HTTP {(int)response.StatusCode} with an unreadable error response.";
         }
     }
 
