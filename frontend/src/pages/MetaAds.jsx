@@ -1,5 +1,36 @@
 import { useCallback, useEffect, useState } from "react";
-import { getMetaAdsAccounts, getMetaAdsConnectUrl } from "../services/adService";
+import {
+  createMetaAdsCampaign,
+  getMetaAdsAccounts,
+  getMetaAdsCampaigns,
+  getMetaAdsConnectUrl,
+} from "../services/adService";
+
+const objectives = [
+  { value: "OUTCOME_AWARENESS", label: "Awareness" },
+  { value: "OUTCOME_TRAFFIC", label: "Traffic" },
+  { value: "OUTCOME_ENGAGEMENT", label: "Engagement" },
+  { value: "OUTCOME_LEADS", label: "Leads" },
+  { value: "OUTCOME_APP_PROMOTION", label: "App promotion" },
+  { value: "OUTCOME_SALES", label: "Sales" },
+];
+
+const specialAdCategories = [
+  { value: "HOUSING", label: "Housing" },
+  { value: "EMPLOYMENT", label: "Employment" },
+  { value: "CREDIT", label: "Credit" },
+  {
+    value: "ISSUES_ELECTIONS_POLITICS",
+    label: "Social issues, elections, or politics",
+  },
+];
+
+const createCampaignForm = () => ({
+  name: "",
+  objective: "OUTCOME_TRAFFIC",
+  status: "PAUSED",
+  specialAdCategories: [],
+});
 
 function getErrorMessage(error) {
   return (
@@ -40,12 +71,22 @@ function getOAuthNotice() {
   return "";
 }
 
+function formatCampaignValue(value) {
+  return value ? value.replaceAll("_", " ") : "—";
+}
+
 export default function MetaAds() {
   const [accounts, setAccounts] = useState([]);
   const [selectedAccount, setSelectedAccount] = useState("");
   const [connectionState, setConnectionState] = useState("loading");
   const [pageError, setPageError] = useState("");
   const [notice, setNotice] = useState(getOAuthNotice);
+  const [campaignResult, setCampaignResult] = useState(null);
+  const [reloadCampaigns, setReloadCampaigns] = useState(0);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [campaignForm, setCampaignForm] = useState(createCampaignForm);
+  const [creatingCampaign, setCreatingCampaign] = useState(false);
+  const [createCampaignError, setCreateCampaignError] = useState("");
 
   const applyAccounts = useCallback((response) => {
     const nextAccounts = Array.isArray(response.accounts)
@@ -90,10 +131,88 @@ export default function MetaAds() {
     loadAccounts();
   }, [loadAccounts]);
 
+  useEffect(() => {
+    if (!selectedAccount) {
+      return undefined;
+    }
+
+    let isCurrent = true;
+    getMetaAdsCampaigns(selectedAccount)
+      .then((response) => {
+        if (isCurrent) {
+          setCampaignResult({
+            accountId: selectedAccount,
+            requestId: reloadCampaigns,
+            campaigns: Array.isArray(response.campaigns)
+              ? response.campaigns
+              : [],
+            error: "",
+          });
+        }
+      })
+      .catch((error) => {
+        if (isCurrent) {
+          setCampaignResult({
+            accountId: selectedAccount,
+            requestId: reloadCampaigns,
+            campaigns: [],
+            error: getErrorMessage(error),
+          });
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [selectedAccount, reloadCampaigns]);
+
   const connected = connectionState === "connected";
   const selectedAccountDetails = accounts.find(
     (account) => account.id === selectedAccount
   );
+  const campaignResultIsCurrent =
+    campaignResult?.accountId === selectedAccount &&
+    campaignResult.requestId === reloadCampaigns;
+  const campaigns = campaignResultIsCurrent ? campaignResult.campaigns : [];
+  const campaignsError = campaignResultIsCurrent ? campaignResult.error : "";
+  const campaignsLoading = Boolean(selectedAccount) && !campaignResultIsCurrent;
+
+  const updateCampaignForm = (key, value) => {
+    setCampaignForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const toggleSpecialAdCategory = (category) => {
+    setCampaignForm((current) => ({
+      ...current,
+      specialAdCategories: current.specialAdCategories.includes(category)
+        ? current.specialAdCategories.filter((item) => item !== category)
+        : [...current.specialAdCategories, category],
+    }));
+  };
+
+  const submitCampaign = async (event) => {
+    event.preventDefault();
+    setCreatingCampaign(true);
+    setCreateCampaignError("");
+
+    try {
+      const campaign = await createMetaAdsCampaign({
+        accountId: selectedAccount,
+        name: campaignForm.name.trim(),
+        objective: campaignForm.objective,
+        status: campaignForm.status,
+        specialAdCategories: campaignForm.specialAdCategories,
+      });
+      setNotice(`Campaign created successfully (ID ${campaign.id}).`);
+      setCampaignForm(createCampaignForm());
+      setShowCreateForm(false);
+      setReloadCampaigns((current) => current + 1);
+    } catch (error) {
+      setCreateCampaignError(getErrorMessage(error));
+    } finally {
+      setCreatingCampaign(false);
+    }
+  };
 
   return (
     <div className="google-ads-dashboard">
@@ -157,8 +276,14 @@ export default function MetaAds() {
           <strong>{connected ? accounts.length : "—"}</strong>
         </article>
         <article className="google-summary-card">
-          <span className="google-summary-label">SELECTED ACCOUNT</span>
-          <strong>{selectedAccountDetails?.name || "—"}</strong>
+          <span className="google-summary-label">CAMPAIGNS IN ACCOUNT</span>
+          <strong>
+            {selectedAccount
+              ? (campaignResultIsCurrent && !campaignsError
+                ? campaigns.length
+                : "—")
+              : "—"}
+          </strong>
         </article>
       </section>
 
@@ -175,6 +300,7 @@ export default function MetaAds() {
                 className="google-input"
                 value={selectedAccount}
                 onChange={(event) => setSelectedAccount(event.target.value)}
+                disabled={creatingCampaign}
               >
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
@@ -202,7 +328,7 @@ export default function MetaAds() {
           </p>
         )}
         {selectedAccountDetails && (
-          <div className="google-account-details">
+          <div className="google-account-details meta-account-details">
             <span>
               Selected account
               <strong>{selectedAccountDetails.name || selectedAccountDetails.id}</strong>
@@ -232,21 +358,193 @@ export default function MetaAds() {
       <section className="google-campaign-card">
         <div className="google-section-heading">
           <div>
-            <span className="google-section-kicker">WORKSPACE</span>
-            <h2>Campaigns and performance</h2>
+            <span className="google-section-kicker">META ADS ACCOUNT</span>
+            <h2>Campaigns</h2>
+          </div>
+          <div className="google-dashboard-actions">
+            {selectedAccount && (
+              <>
+                <button
+                  className="google-secondary-button"
+                  type="button"
+                  onClick={() => setReloadCampaigns((current) => current + 1)}
+                  disabled={campaignsLoading}
+                >
+                  {campaignsLoading ? "Loading..." : "Refresh campaigns"}
+                </button>
+                <button
+                  className="google-primary-button"
+                  type="button"
+                  disabled={creatingCampaign}
+                  onClick={() => {
+                    setCreateCampaignError("");
+                    setShowCreateForm((current) => !current);
+                  }}
+                >
+                  {showCreateForm ? "Cancel" : "Create campaign"}
+                </button>
+              </>
+            )}
           </div>
         </div>
-        <div className="google-empty-state">
-          <strong>
-            {selectedAccountDetails
-              ? `${selectedAccountDetails.name || "This account"} is ready`
-              : "Connect and select an account"}
-          </strong>
-          <span>
-            Campaign data and management will be available in a following step.
-          </span>
-        </div>
+
+        {!selectedAccount ? (
+          <div className="google-empty-state">
+            <strong>Connect and select an account</strong>
+            <span>Your Meta Ads campaigns will appear here.</span>
+          </div>
+        ) : campaignsError ? (
+          <div className="google-error google-table-message" role="alert">
+            {campaignsError}
+          </div>
+        ) : campaignsLoading ? (
+          <div className="google-table-message google-muted-copy" role="status">
+            Loading campaigns…
+          </div>
+        ) : campaigns.length === 0 ? (
+          <div className="google-empty-state">
+            <strong>No campaigns found</strong>
+            <span>This Meta Ads account has no campaigns.</span>
+          </div>
+        ) : (
+          <div className="google-live-table-wrap">
+            <table className="campaign-table google-live-table">
+              <thead>
+                <tr>
+                  <th>Campaign</th>
+                  <th>Objective</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {campaigns.map((campaign) => {
+                  const status = campaign.effectiveStatus || campaign.status;
+                  return (
+                    <tr key={campaign.id}>
+                      <td>
+                        <strong className="google-live-campaign-name">
+                          {campaign.name || "Untitled campaign"}
+                        </strong>
+                        <span className="google-campaign-id">ID {campaign.id}</span>
+                      </td>
+                      <td>{formatCampaignValue(campaign.objective)}</td>
+                      <td>
+                        <span
+                          className={`campaign-status status-${(status || "unknown").toLowerCase()}`}
+                        >
+                          {formatCampaignValue(status)}
+                        </span>
+                      </td>
+                      <td>{campaign.createdTime?.split("T")[0] || "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
+
+      {showCreateForm && selectedAccount && (
+        <section className="google-account-card">
+          <div className="google-section-heading">
+            <div>
+              <span className="google-section-kicker">NEW CAMPAIGN</span>
+              <h2>Create a campaign</h2>
+            </div>
+          </div>
+          <form className="google-edit-form" onSubmit={submitCampaign}>
+            <label className="form-field">
+              <span>Campaign name</span>
+              <input
+                className="google-input"
+                value={campaignForm.name}
+                onChange={(event) =>
+                  updateCampaignForm("name", event.target.value)
+                }
+                maxLength={255}
+                required
+              />
+            </label>
+            <label className="form-field">
+              <span>Objective</span>
+              <select
+                className="google-input"
+                value={campaignForm.objective}
+                onChange={(event) =>
+                  updateCampaignForm("objective", event.target.value)
+                }
+              >
+                {objectives.map((objective) => (
+                  <option key={objective.value} value={objective.value}>
+                    {objective.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="form-field">
+              <span>Initial status</span>
+              <select
+                className="google-input"
+                value={campaignForm.status}
+                onChange={(event) =>
+                  updateCampaignForm("status", event.target.value)
+                }
+              >
+                <option value="PAUSED">Paused (recommended)</option>
+                <option value="ACTIVE">Active</option>
+              </select>
+            </label>
+            <fieldset className="form-field meta-category-fieldset">
+              <legend>Special ad categories</legend>
+              <p className="google-muted-copy">
+                Select every category that applies. Leave unchecked if none apply.
+              </p>
+              <div className="meta-category-options">
+                {specialAdCategories.map((category) => (
+                  <label key={category.value}>
+                    <input
+                      type="checkbox"
+                      checked={campaignForm.specialAdCategories.includes(
+                        category.value
+                      )}
+                      onChange={() => toggleSpecialAdCategory(category.value)}
+                    />
+                    <span>{category.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <p className="google-muted-copy">
+              This creates the campaign only. An ad set and ad must be created
+              separately before the campaign can deliver.
+            </p>
+            {createCampaignError && (
+              <div className="google-error" role="alert">
+                {createCampaignError}
+              </div>
+            )}
+            <div className="google-modal-actions">
+              <button
+                type="button"
+                className="google-secondary-button"
+                onClick={() => setShowCreateForm(false)}
+                disabled={creatingCampaign}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="google-primary-button"
+                disabled={creatingCampaign}
+              >
+                {creatingCampaign ? "Creating..." : "Create campaign"}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
     </div>
   );
 }

@@ -6,4 +6,12 @@ public interface IMetaAdsApiService
 {
     Task<IReadOnlyList<MetaAdsAccountResponse>> ListAccountsAsync(
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MetaAdsCampaignResponse>> ListCampaignsAsync(
+        string accountId,
+        CancellationToken cancellationToken);
+
+    Task<MetaAdsCampaignResponse> CreateCampaignAsync(
+        CreateMetaAdsCampaignRequest request,
+        CancellationToken cancellationToken);
 }

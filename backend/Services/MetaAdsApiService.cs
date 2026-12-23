@@ -15,6 +15,24 @@ namespace MandalAds.Api.Services;
 public sealed class MetaAdsApiService : IMetaAdsApiService
 {
     private const int ConnectionId = 1;
+    private static readonly HashSet<string> SupportedObjectives =
+        new(StringComparer.Ordinal)
+        {
+            "OUTCOME_AWARENESS",
+            "OUTCOME_TRAFFIC",
+            "OUTCOME_ENGAGEMENT",
+            "OUTCOME_LEADS",
+            "OUTCOME_APP_PROMOTION",
+            "OUTCOME_SALES"
+        };
+    private static readonly HashSet<string> SupportedSpecialAdCategories =
+        new(StringComparer.Ordinal)
+        {
+            "HOUSING",
+            "EMPLOYMENT",
+            "CREDIT",
+            "ISSUES_ELECTIONS_POLITICS"
+        };
     private readonly HttpClient _httpClient;
     private readonly AdsDbContext _db;
     private readonly IConfiguration _configuration;
@@ -36,47 +54,8 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
     public async Task<IReadOnlyList<MetaAdsAccountResponse>> ListAccountsAsync(
         CancellationToken cancellationToken)
     {
-        var connection = await _db.MetaAdsConnections
-            .SingleOrDefaultAsync(
-                item => item.Id == ConnectionId,
-                cancellationToken);
-
-        if (connection is null)
-        {
-            throw new MetaAdsApiException(
-                "Connect a Meta Ads account before requesting ad accounts.",
-                StatusCodes.Status409Conflict);
-        }
-
-        if (connection.ExpiresAtUtc is not null &&
-            connection.ExpiresAtUtc <= DateTimeOffset.UtcNow)
-        {
-            throw new MetaAdsApiException(
-                "The Meta access token has expired. Reconnect your Meta Ads account.",
-                StatusCodes.Status401Unauthorized);
-        }
-
-        string accessToken;
-        try
-        {
-            accessToken = _tokenProtector.Unprotect(
-                connection.EncryptedAccessToken);
-        }
-        catch (CryptographicException exception)
-        {
-            throw new MetaAdsApiException(
-                "The stored Meta access token could not be decrypted. Reconnect your Meta Ads account.",
-                StatusCodes.Status500InternalServerError,
-                exception);
-        }
-
-        var graphApiVersion = _configuration["MetaAds:GraphApiVersion"];
-        if (!MetaAdsGraphApiVersion.IsValid(graphApiVersion))
-        {
-            throw new MetaAdsApiException(
-                "Set MetaAds:GraphApiVersion to a valid version such as v27.0.",
-                StatusCodes.Status503ServiceUnavailable);
-        }
+        var accessToken = await GetAccessTokenAsync(cancellationToken);
+        var graphApiVersion = GetGraphApiVersion();
 
         var endpoint =
             $"https://graph.facebook.com/{graphApiVersion}/me/adaccounts";
@@ -136,6 +115,143 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         return accounts;
     }
 
+    public async Task<IReadOnlyList<MetaAdsCampaignResponse>> ListCampaignsAsync(
+        string accountId,
+        CancellationToken cancellationToken)
+    {
+        var graphAccountId = NormalizeAccountId(accountId);
+        var accessToken = await GetAccessTokenAsync(cancellationToken);
+        var graphApiVersion = GetGraphApiVersion();
+        var endpoint =
+            $"https://graph.facebook.com/{graphApiVersion}/{graphAccountId}/campaigns";
+        var campaigns = new List<MetaAdsCampaignResponse>();
+        var seenCursors = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+
+        while (true)
+        {
+            var query = new Dictionary<string, string?>
+            {
+                ["fields"] = "id,name,objective,status,effective_status,created_time",
+                ["limit"] = "100"
+            };
+            if (cursor is not null)
+            {
+                query["after"] = cursor;
+            }
+
+            var page = await GetCampaignPageAsync(
+                QueryHelpers.AddQueryString(endpoint, query),
+                accessToken,
+                cancellationToken);
+
+            foreach (var campaign in page.Data)
+            {
+                if (string.IsNullOrWhiteSpace(campaign.Id))
+                {
+                    throw new MetaAdsApiException(
+                        "Meta returned a campaign without an ID.",
+                        StatusCodes.Status502BadGateway);
+                }
+
+                campaigns.Add(new MetaAdsCampaignResponse(
+                    campaign.Id,
+                    campaign.Name,
+                    campaign.Objective,
+                    campaign.Status,
+                    campaign.EffectiveStatus,
+                    campaign.CreatedTime));
+            }
+
+            cursor = page.Paging?.Cursors?.After;
+            if (string.IsNullOrWhiteSpace(cursor))
+            {
+                break;
+            }
+
+            if (!seenCursors.Add(cursor))
+            {
+                throw new MetaAdsApiException(
+                    "Meta returned a repeated campaign page cursor.",
+                    StatusCodes.Status502BadGateway);
+            }
+        }
+
+        return campaigns;
+    }
+
+    public async Task<MetaAdsCampaignResponse> CreateCampaignAsync(
+        CreateMetaAdsCampaignRequest request,
+        CancellationToken cancellationToken)
+    {
+        var graphAccountId = NormalizeAccountId(request.AccountId);
+        var validatedRequest = ValidateCreateCampaignRequest(request);
+        var accessToken = await GetAccessTokenAsync(cancellationToken);
+        var graphApiVersion = GetGraphApiVersion();
+        var endpoint =
+            $"https://graph.facebook.com/{graphApiVersion}/{graphAccountId}/campaigns";
+
+        using var requestContent = new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["name"] = validatedRequest.Name,
+                ["objective"] = validatedRequest.Objective,
+                ["status"] = validatedRequest.Status,
+                ["special_ad_categories"] =
+                    JsonSerializer.Serialize(validatedRequest.SpecialAdCategories),
+                ["is_adset_budget_sharing_enabled"] = "0"
+            });
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint)
+        {
+            Content = requestContent
+        };
+        httpRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", accessToken);
+
+        using var response = await SendGraphApiRequestAsync(
+            httpRequest,
+            "Could not reach the Meta Graph API.",
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateGraphApiExceptionAsync(
+                response,
+                "Meta rejected the campaign creation request.",
+                cancellationToken);
+        }
+
+        MetaCampaignCreateResult? result;
+        try
+        {
+            result = await response.Content
+                .ReadFromJsonAsync<MetaCampaignCreateResult>(
+                    cancellationToken: cancellationToken);
+        }
+        catch (JsonException exception)
+        {
+            throw new MetaAdsApiException(
+                "Meta returned an invalid campaign creation response.",
+                StatusCodes.Status502BadGateway,
+                exception);
+        }
+
+        if (string.IsNullOrWhiteSpace(result?.Id))
+        {
+            throw new MetaAdsApiException(
+                "Meta's campaign creation response did not contain a campaign ID.",
+                StatusCodes.Status502BadGateway);
+        }
+
+        return new MetaAdsCampaignResponse(
+            result.Id,
+            validatedRequest.Name,
+            validatedRequest.Objective,
+            validatedRequest.Status,
+            null,
+            null);
+    }
+
     private async Task<MetaAccountPage> GetAccountPageAsync(
         string requestUri,
         string accessToken,
@@ -145,62 +261,256 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         request.Headers.Authorization =
             new AuthenticationHeaderValue("Bearer", accessToken);
 
-        HttpResponseMessage response;
-        try
+        using var response = await SendGraphApiRequestAsync(
+            request,
+            "Could not reach the Meta Graph API.",
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
         {
-            response = await _httpClient.SendAsync(
-                request,
+            throw await CreateGraphApiExceptionAsync(
+                response,
+                "Meta rejected the ad accounts request.",
                 cancellationToken);
         }
-        catch (HttpRequestException exception)
+
+        MetaAccountPage? page;
+        try
+        {
+            page = await response.Content
+                .ReadFromJsonAsync<MetaAccountPage>(
+                    cancellationToken: cancellationToken);
+        }
+        catch (JsonException exception)
         {
             throw new MetaAdsApiException(
-                "Could not reach the Meta Graph API.",
+                "Meta returned an invalid ad accounts response.",
                 StatusCodes.Status502BadGateway,
                 exception);
         }
 
-        using (response)
+        var accounts = page?.Data;
+        if (page is null || accounts is null)
         {
-            if (!response.IsSuccessStatusCode)
-            {
-                var error = await ReadGraphApiErrorAsync(
-                    response,
-                    cancellationToken);
-                var statusCode = GetApiErrorStatusCode(
-                    response.StatusCode,
-                    error?.Code);
-
-                throw new MetaAdsApiException(
-                    error?.Message ?? "Meta rejected the ad accounts request.",
-                    statusCode);
-            }
-
-            MetaAccountPage? page;
-            try
-            {
-                page = await response.Content
-                    .ReadFromJsonAsync<MetaAccountPage>(
-                        cancellationToken: cancellationToken);
-            }
-            catch (JsonException exception)
-            {
-                throw new MetaAdsApiException(
-                    "Meta returned an invalid ad accounts response.",
-                    StatusCodes.Status502BadGateway,
-                    exception);
-            }
-
-            var accounts = page?.Data;
-            if (page is null || accounts is null)
-            {
-                throw new MetaAdsApiException(
-                    "Meta's ad accounts response did not contain account data.",
-                    StatusCodes.Status502BadGateway);
-            }
-
-            return new MetaAccountPage(accounts, page.Paging);
+            throw new MetaAdsApiException(
+                "Meta's ad accounts response did not contain account data.",
+                StatusCodes.Status502BadGateway);
         }
+
+        return new MetaAccountPage(accounts, page.Paging);
+    }
+
+    private async Task<MetaCampaignPage> GetCampaignPageAsync(
+        string requestUri,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", accessToken);
+
+        using var response = await SendGraphApiRequestAsync(
+            request,
+            "Could not reach the Meta Graph API.",
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateGraphApiExceptionAsync(
+                response,
+                "Meta rejected the campaigns request.",
+                cancellationToken);
+        }
+
+        MetaCampaignPage? page;
+        try
+        {
+            page = await response.Content
+                .ReadFromJsonAsync<MetaCampaignPage>(
+                    cancellationToken: cancellationToken);
+        }
+        catch (JsonException exception)
+        {
+            throw new MetaAdsApiException(
+                "Meta returned an invalid campaigns response.",
+                StatusCodes.Status502BadGateway,
+                exception);
+        }
+
+        var campaigns = page?.Data;
+        if (page is null || campaigns is null)
+        {
+            throw new MetaAdsApiException(
+                "Meta's campaigns response did not contain campaign data.",
+                StatusCodes.Status502BadGateway);
+        }
+
+        return new MetaCampaignPage(campaigns, page.Paging);
+    }
+
+    private async Task<string> GetAccessTokenAsync(
+        CancellationToken cancellationToken)
+    {
+        var connection = await _db.MetaAdsConnections
+            .SingleOrDefaultAsync(
+                item => item.Id == ConnectionId,
+                cancellationToken);
+
+        if (connection is null)
+        {
+            throw new MetaAdsApiException(
+                "Connect a Meta Ads account before requesting account data.",
+                StatusCodes.Status409Conflict);
+        }
+
+        if (connection.ExpiresAtUtc is not null &&
+            connection.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+        {
+            throw new MetaAdsApiException(
+                "The Meta access token has expired. Reconnect your Meta Ads account.",
+                StatusCodes.Status401Unauthorized);
+        }
+
+        try
+        {
+            return _tokenProtector.Unprotect(
+                connection.EncryptedAccessToken);
+        }
+        catch (CryptographicException exception)
+        {
+            throw new MetaAdsApiException(
+                "The stored Meta access token could not be decrypted. Reconnect your Meta Ads account.",
+                StatusCodes.Status500InternalServerError,
+                exception);
+        }
+    }
+
+    private string GetGraphApiVersion()
+    {
+        var graphApiVersion = _configuration["MetaAds:GraphApiVersion"];
+        if (graphApiVersion is null ||
+            !MetaAdsGraphApiVersion.IsValid(graphApiVersion))
+        {
+            throw new MetaAdsApiException(
+                "Set MetaAds:GraphApiVersion to a valid version such as v27.0.",
+                StatusCodes.Status503ServiceUnavailable);
+        }
+
+        return graphApiVersion;
+    }
+
+    private static string NormalizeAccountId(string? accountId)
+    {
+        if (string.IsNullOrWhiteSpace(accountId))
+        {
+            throw new MetaAdsApiException(
+                "Provide a Meta ad account ID.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var numericAccountId = accountId.Trim();
+        if (numericAccountId.StartsWith("act_", StringComparison.OrdinalIgnoreCase))
+        {
+            numericAccountId = numericAccountId[4..];
+        }
+
+        if (numericAccountId.Length is 0 or > 20 ||
+            !numericAccountId.All(character => character is >= '0' and <= '9'))
+        {
+            throw new MetaAdsApiException(
+                "Account ID must be a numeric Meta ad account ID, optionally prefixed with act_.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        return $"act_{numericAccountId}";
+    }
+
+    private static ValidatedMetaCampaignRequest ValidateCreateCampaignRequest(
+        CreateMetaAdsCampaignRequest request)
+    {
+        var name = request.Name?.Trim();
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 255)
+        {
+            throw new MetaAdsApiException(
+                "Campaign name must contain between 1 and 255 characters.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var objective = request.Objective?.Trim().ToUpperInvariant();
+        if (objective is null || !SupportedObjectives.Contains(objective))
+        {
+            throw new MetaAdsApiException(
+                "Choose a supported Meta campaign objective.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var status = request.Status?.Trim().ToUpperInvariant();
+        if (status is not ("PAUSED" or "ACTIVE"))
+        {
+            throw new MetaAdsApiException(
+                "Campaign status must be PAUSED or ACTIVE.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        if (request.SpecialAdCategories is null)
+        {
+            throw new MetaAdsApiException(
+                "Provide specialAdCategories as an array. Use an empty array if no special category applies.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var categories = new List<string>(request.SpecialAdCategories.Count);
+        foreach (var category in request.SpecialAdCategories)
+        {
+            var normalizedCategory = category?.Trim().ToUpperInvariant();
+            if (normalizedCategory is null ||
+                !SupportedSpecialAdCategories.Contains(normalizedCategory) ||
+                categories.Contains(normalizedCategory, StringComparer.Ordinal))
+            {
+                throw new MetaAdsApiException(
+                    "Special ad categories must be unique supported values: HOUSING, EMPLOYMENT, CREDIT, or ISSUES_ELECTIONS_POLITICS.",
+                    StatusCodes.Status400BadRequest);
+            }
+
+            categories.Add(normalizedCategory);
+        }
+
+        return new ValidatedMetaCampaignRequest(
+            name,
+            objective,
+            status,
+            categories);
+    }
+
+    private async Task<HttpResponseMessage> SendGraphApiRequestAsync(
+        HttpRequestMessage request,
+        string failureMessage,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _httpClient.SendAsync(request, cancellationToken);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new MetaAdsApiException(
+                failureMessage,
+                StatusCodes.Status502BadGateway,
+                exception);
+        }
+    }
+
+    private static async Task<MetaAdsApiException> CreateGraphApiExceptionAsync(
+        HttpResponseMessage response,
+        string fallbackMessage,
+        CancellationToken cancellationToken)
+    {
+        var error = await ReadGraphApiErrorAsync(
+            response,
+            cancellationToken);
+        return new MetaAdsApiException(
+            error?.Message ?? fallbackMessage,
+            GetApiErrorStatusCode(response.StatusCode, error?.Code));
     }
 
     private static async Task<MetaGraphApiError?> ReadGraphApiErrorAsync(
@@ -236,13 +546,25 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
             return StatusCodes.Status403Forbidden;
         }
 
-        if (responseStatusCode == HttpStatusCode.TooManyRequests)
+        if (errorCode == 100)
+        {
+            return StatusCodes.Status400BadRequest;
+        }
+
+        if (responseStatusCode == HttpStatusCode.TooManyRequests ||
+            errorCode is 4 or 17 or 32 or 613 or 80004)
         {
             return StatusCodes.Status429TooManyRequests;
         }
 
         return StatusCodes.Status502BadGateway;
     }
+
+    private sealed record ValidatedMetaCampaignRequest(
+        string Name,
+        string Objective,
+        string Status,
+        IReadOnlyList<string> SpecialAdCategories);
 
     private sealed record MetaAccountPage(
         [property: JsonPropertyName("data")] List<MetaAccount> Data,
@@ -255,6 +577,21 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         [property: JsonPropertyName("currency")] string? Currency,
         [property: JsonPropertyName("timezone_name")] string? TimeZoneName,
         [property: JsonPropertyName("account_status")] int? AccountStatus);
+
+    private sealed record MetaCampaignPage(
+        [property: JsonPropertyName("data")] List<MetaCampaign> Data,
+        [property: JsonPropertyName("paging")] MetaPaging? Paging);
+
+    private sealed record MetaCampaign(
+        [property: JsonPropertyName("id")] string? Id,
+        [property: JsonPropertyName("name")] string? Name,
+        [property: JsonPropertyName("objective")] string? Objective,
+        [property: JsonPropertyName("status")] string? Status,
+        [property: JsonPropertyName("effective_status")] string? EffectiveStatus,
+        [property: JsonPropertyName("created_time")] string? CreatedTime);
+
+    private sealed record MetaCampaignCreateResult(
+        [property: JsonPropertyName("id")] string? Id);
 
     private sealed record MetaPaging(
         [property: JsonPropertyName("cursors")] MetaPagingCursors? Cursors);

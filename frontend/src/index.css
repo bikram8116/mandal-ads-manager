@@ -1533,6 +1533,12 @@ a {
   font-weight: 650;
 }
 
+.meta-account-details > span {
+  flex: 1 1 130px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .google-text-button {
   padding: 7px 9px;
   border: 0;
@@ -1717,6 +1723,44 @@ a {
   margin-top: 22px;
   display: grid;
   gap: 16px;
+}
+
+.meta-category-fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.meta-category-fieldset legend {
+  margin-bottom: 8px;
+  color: #5f6368;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.meta-category-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin-top: 10px;
+}
+
+.meta-category-options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #5f6368;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.meta-category-options input {
+  margin: 2px 0 0;
+  accent-color: #1877f2;
+}
+
+.google-edit-form > .google-muted-copy {
+  margin: 0;
 }
 
 .google-edit-form .form-field > span {
@@ -1937,6 +1981,10 @@ a {
 
   .google-account-picker {
     width: 100%;
+  }
+
+  .meta-category-options {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .google-account-card,

@@ -180,6 +180,74 @@ public sealed class MetaAdsController : ControllerBase
         }
     }
 
+    [HttpGet("campaigns")]
+    [ProducesResponseType(
+        typeof(MetaAdsCampaignsResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetCampaigns(
+        [FromQuery] string? accountId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var campaigns = await _metaAdsApiService.ListCampaignsAsync(
+                accountId ?? string.Empty,
+                cancellationToken);
+            return Ok(new MetaAdsCampaignsResponse(campaigns));
+        }
+        catch (MetaAdsApiException exception)
+        {
+            return Problem(
+                title: "Meta Ads campaign request failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
+    }
+
+    [HttpPost("campaigns")]
+    [ProducesResponseType(
+        typeof(MetaAdsCampaignResponse),
+        StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> CreateCampaign(
+        [FromBody] CreateMetaAdsCampaignRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var campaign = await _metaAdsApiService.CreateCampaignAsync(
+                request,
+                cancellationToken);
+
+            return CreatedAtAction(
+                nameof(GetCampaigns),
+                new { accountId = request.AccountId },
+                campaign);
+        }
+        catch (MetaAdsApiException exception)
+        {
+            return Problem(
+                title: "Meta Ads campaign creation failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
+    }
+
     private string? GetFrontendRedirectUrl(string result)
     {
         var frontendUrl = _configuration["MetaAds:FrontendUrl"];

@@ -24,6 +24,26 @@ Accept: application/json
 
 ###
 
+# Replace act_1234567890 with an ID returned by /api/meta-ads/accounts.
+GET {{MandalAds.Api_HostAddress}}/api/meta-ads/campaigns?accountId=act_1234567890
+Accept: application/json
+
+###
+
+# Campaigns are created paused by default; include the categories that apply.
+POST {{MandalAds.Api_HostAddress}}/api/meta-ads/campaigns
+Content-Type: application/json
+
+{
+  "accountId": "act_1234567890",
+  "name": "Website traffic campaign",
+  "objective": "OUTCOME_TRAFFIC",
+  "status": "PAUSED",
+  "specialAdCategories": []
+}
+
+###
+
 # Replace the IDs with values returned by /api/google-ads/accounts and
 # /api/google-ads/campaigns/{customerId}.
 PUT {{MandalAds.Api_HostAddress}}/api/google-ads/campaigns/123456789

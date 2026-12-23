@@ -29,6 +29,18 @@ export const getMetaAdsAccounts = async () => {
   return response.data;
 };
 
+export const getMetaAdsCampaigns = async (accountId) => {
+  const response = await api.get("/meta-ads/campaigns", {
+    params: { accountId },
+  });
+  return response.data;
+};
+
+export const createMetaAdsCampaign = async (payload) => {
+  const response = await api.post("/meta-ads/campaigns", payload);
+  return response.data;
+};
+
 export const getGoogleAdsAccounts = async () => {
   const response = await api.get("/google-ads/accounts");
   return response.data;
