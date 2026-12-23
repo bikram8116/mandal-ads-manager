@@ -44,6 +44,17 @@ Content-Type: application/json
 
 ###
 
+# Replace the campaign ID with one returned by /api/meta-ads/campaigns.
+PUT {{MandalAds.Api_HostAddress}}/api/meta-ads/campaigns/1234567890
+Content-Type: application/json
+
+{
+  "name": "Updated website traffic campaign",
+  "status": "PAUSED"
+}
+
+###
+
 # Replace the IDs with values returned by /api/google-ads/accounts and
 # /api/google-ads/campaigns/{customerId}.
 PUT {{MandalAds.Api_HostAddress}}/api/google-ads/campaigns/123456789

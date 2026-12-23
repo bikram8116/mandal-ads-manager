@@ -248,6 +248,41 @@ public sealed class MetaAdsController : ControllerBase
         }
     }
 
+    [HttpPut("campaigns/{id}")]
+    [ProducesResponseType(
+        typeof(MetaAdsCampaignResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> UpdateCampaign(
+        string id,
+        [FromBody] UpdateMetaAdsCampaignRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var campaign = await _metaAdsApiService.UpdateCampaignAsync(
+                id,
+                request,
+                cancellationToken);
+            return Ok(campaign);
+        }
+        catch (MetaAdsApiException exception)
+        {
+            return Problem(
+                title: "Meta Ads campaign update failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
+    }
+
     private string? GetFrontendRedirectUrl(string result)
     {
         var frontendUrl = _configuration["MetaAds:FrontendUrl"];

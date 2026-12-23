@@ -252,6 +252,80 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
             null);
     }
 
+    public async Task<MetaAdsCampaignResponse> UpdateCampaignAsync(
+        string campaignId,
+        UpdateMetaAdsCampaignRequest request,
+        CancellationToken cancellationToken)
+    {
+        var normalizedCampaignId = NormalizeCampaignId(campaignId);
+        var updates = ValidateUpdateCampaignRequest(request);
+        var accessToken = await GetAccessTokenAsync(cancellationToken);
+        var graphApiVersion = GetGraphApiVersion();
+        var endpoint =
+            $"https://graph.facebook.com/{graphApiVersion}/{normalizedCampaignId}";
+        var parameters = new Dictionary<string, string>();
+        if (updates.Name is not null)
+        {
+            parameters["name"] = updates.Name;
+        }
+
+        if (updates.Status is not null)
+        {
+            parameters["status"] = updates.Status;
+        }
+
+        using var requestContent = new FormUrlEncodedContent(parameters);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint)
+        {
+            Content = requestContent
+        };
+        httpRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", accessToken);
+
+        using var response = await SendGraphApiRequestAsync(
+            httpRequest,
+            "Could not reach the Meta Graph API.",
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateGraphApiExceptionAsync(
+                response,
+                "Meta rejected the campaign update request.",
+                cancellationToken);
+        }
+
+        MetaCampaignUpdateResult? result;
+        try
+        {
+            result = await response.Content
+                .ReadFromJsonAsync<MetaCampaignUpdateResult>(
+                    cancellationToken: cancellationToken);
+        }
+        catch (JsonException exception)
+        {
+            throw new MetaAdsApiException(
+                "Meta returned an invalid campaign update response.",
+                StatusCodes.Status502BadGateway,
+                exception);
+        }
+
+        if (result?.Success is not true)
+        {
+            throw new MetaAdsApiException(
+                "Meta did not confirm that the campaign was updated.",
+                StatusCodes.Status502BadGateway);
+        }
+
+        return new MetaAdsCampaignResponse(
+            normalizedCampaignId,
+            updates.Name,
+            null,
+            updates.Status,
+            null,
+            null);
+    }
+
     private async Task<MetaAccountPage> GetAccountPageAsync(
         string requestUri,
         string accessToken,
@@ -425,6 +499,60 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         return $"act_{numericAccountId}";
     }
 
+    private static string NormalizeCampaignId(string? campaignId)
+    {
+        if (string.IsNullOrWhiteSpace(campaignId))
+        {
+            throw new MetaAdsApiException(
+                "Provide a Meta campaign ID.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var normalizedCampaignId = campaignId.Trim();
+        if (normalizedCampaignId.Length > 20 ||
+            !normalizedCampaignId.All(character => character is >= '0' and <= '9'))
+        {
+            throw new MetaAdsApiException(
+                "Campaign ID must contain only digits.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        return normalizedCampaignId;
+    }
+
+    private static ValidatedMetaCampaignUpdate ValidateUpdateCampaignRequest(
+        UpdateMetaAdsCampaignRequest request)
+    {
+        string? name = null;
+        if (request.Name is not null)
+        {
+            name = request.Name.Trim();
+            if (name.Length is 0 or > 255)
+            {
+                throw new MetaAdsApiException(
+                    "Campaign name must contain between 1 and 255 characters.",
+                    StatusCodes.Status400BadRequest);
+            }
+        }
+
+        var status = request.Status?.Trim().ToUpperInvariant();
+        if (status is not null && status is not ("ACTIVE" or "PAUSED"))
+        {
+            throw new MetaAdsApiException(
+                "Campaign status must be ACTIVE or PAUSED.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        if (name is null && status is null)
+        {
+            throw new MetaAdsApiException(
+                "Provide at least one campaign field to update: name or status.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        return new ValidatedMetaCampaignUpdate(name, status);
+    }
+
     private static ValidatedMetaCampaignRequest ValidateCreateCampaignRequest(
         CreateMetaAdsCampaignRequest request)
     {
@@ -556,6 +684,11 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         HttpStatusCode responseStatusCode,
         int? errorCode)
     {
+        if (responseStatusCode == HttpStatusCode.NotFound)
+        {
+            return StatusCodes.Status404NotFound;
+        }
+
         if (responseStatusCode == HttpStatusCode.Unauthorized ||
             errorCode == 190)
         {
@@ -588,6 +721,10 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         string Status,
         IReadOnlyList<string> SpecialAdCategories);
 
+    private sealed record ValidatedMetaCampaignUpdate(
+        string? Name,
+        string? Status);
+
     private sealed record MetaAccountPage(
         [property: JsonPropertyName("data")] List<MetaAccount> Data,
         [property: JsonPropertyName("paging")] MetaPaging? Paging);
@@ -614,6 +751,9 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
 
     private sealed record MetaCampaignCreateResult(
         [property: JsonPropertyName("id")] string? Id);
+
+    private sealed record MetaCampaignUpdateResult(
+        [property: JsonPropertyName("success")] bool? Success);
 
     private sealed record MetaPaging(
         [property: JsonPropertyName("cursors")] MetaPagingCursors? Cursors);

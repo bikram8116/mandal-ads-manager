@@ -14,4 +14,9 @@ public interface IMetaAdsApiService
     Task<MetaAdsCampaignResponse> CreateCampaignAsync(
         CreateMetaAdsCampaignRequest request,
         CancellationToken cancellationToken);
+
+    Task<MetaAdsCampaignResponse> UpdateCampaignAsync(
+        string campaignId,
+        UpdateMetaAdsCampaignRequest request,
+        CancellationToken cancellationToken);
 }

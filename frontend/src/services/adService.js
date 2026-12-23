@@ -41,6 +41,14 @@ export const createMetaAdsCampaign = async (payload) => {
   return response.data;
 };
 
+export const updateMetaAdsCampaign = async (campaignId, payload) => {
+  const response = await api.put(
+    `/meta-ads/campaigns/${encodeURIComponent(campaignId)}`,
+    payload
+  );
+  return response.data;
+};
+
 export const getGoogleAdsAccounts = async () => {
   const response = await api.get("/google-ads/accounts");
   return response.data;

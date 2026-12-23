@@ -4,6 +4,7 @@ import {
   getMetaAdsAccounts,
   getMetaAdsCampaigns,
   getMetaAdsConnectUrl,
+  updateMetaAdsCampaign,
 } from "../services/adService";
 
 const objectives = [
@@ -90,6 +91,11 @@ export default function MetaAds() {
   const [campaignForm, setCampaignForm] = useState(createCampaignForm);
   const [creatingCampaign, setCreatingCampaign] = useState(false);
   const [createCampaignError, setCreateCampaignError] = useState("");
+  const [editingCampaign, setEditingCampaign] = useState(null);
+  const [editCampaignName, setEditCampaignName] = useState("");
+  const [editCampaignStatus, setEditCampaignStatus] = useState("PAUSED");
+  const [savingCampaign, setSavingCampaign] = useState(false);
+  const [editCampaignError, setEditCampaignError] = useState("");
 
   const applyAccounts = useCallback((response) => {
     const nextAccounts = Array.isArray(response.accounts)
@@ -214,6 +220,50 @@ export default function MetaAds() {
       setCreateCampaignError(getErrorMessage(error));
     } finally {
       setCreatingCampaign(false);
+    }
+  };
+
+  const startEditingCampaign = (campaign) => {
+    setEditingCampaign(campaign);
+    setEditCampaignName(campaign.name || "");
+    setEditCampaignStatus(campaign.status || "PAUSED");
+    setEditCampaignError("");
+  };
+
+  const closeCampaignEditor = () => {
+    if (!savingCampaign) {
+      setEditingCampaign(null);
+      setEditCampaignError("");
+    }
+  };
+
+  const submitCampaignUpdate = async (event) => {
+    event.preventDefault();
+    const updates = {};
+    const name = editCampaignName.trim();
+
+    if (name !== (editingCampaign.name || "")) {
+      updates.name = name;
+    }
+    if (editCampaignStatus !== (editingCampaign.status || "PAUSED")) {
+      updates.status = editCampaignStatus;
+    }
+    if (Object.keys(updates).length === 0) {
+      setEditCampaignError("Change the campaign name or status before saving.");
+      return;
+    }
+
+    setSavingCampaign(true);
+    setEditCampaignError("");
+    try {
+      await updateMetaAdsCampaign(editingCampaign.id, updates);
+      setEditingCampaign(null);
+      setNotice("Campaign updated successfully.");
+      setReloadCampaigns((current) => current + 1);
+    } catch (error) {
+      setEditCampaignError(getErrorMessage(error));
+    } finally {
+      setSavingCampaign(false);
     }
   };
 
@@ -418,6 +468,7 @@ export default function MetaAds() {
                   <th>Objective</th>
                   <th>Status</th>
                   <th>Created</th>
+                  <th><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -440,6 +491,16 @@ export default function MetaAds() {
                         </span>
                       </td>
                       <td>{campaign.createdTime?.split("T")[0] || "—"}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="google-text-button"
+                          onClick={() => startEditingCampaign(campaign)}
+                          disabled={savingCampaign}
+                        >
+                          Edit
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -547,6 +608,80 @@ export default function MetaAds() {
             </div>
           </form>
         </section>
+      )}
+
+      {editingCampaign && (
+        <div className="google-modal-backdrop">
+          <section
+            className="google-edit-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-meta-campaign-title"
+          >
+            <div className="google-section-heading">
+              <div>
+                <span className="google-section-kicker">
+                  CAMPAIGN {editingCampaign.id}
+                </span>
+                <h2 id="edit-meta-campaign-title">Edit campaign</h2>
+              </div>
+              <button
+                className="google-modal-close"
+                type="button"
+                onClick={closeCampaignEditor}
+                disabled={savingCampaign}
+                aria-label="Close edit campaign"
+              >
+                ×
+              </button>
+            </div>
+            <form className="google-edit-form" onSubmit={submitCampaignUpdate}>
+              <label className="form-field">
+                <span>Campaign name</span>
+                <input
+                  className="google-input"
+                  value={editCampaignName}
+                  onChange={(event) => setEditCampaignName(event.target.value)}
+                  maxLength={255}
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Status</span>
+                <select
+                  className="google-input"
+                  value={editCampaignStatus}
+                  onChange={(event) => setEditCampaignStatus(event.target.value)}
+                >
+                  <option value="ACTIVE">Active</option>
+                  <option value="PAUSED">Paused</option>
+                </select>
+              </label>
+              {editCampaignError && (
+                <div className="google-error" role="alert">
+                  {editCampaignError}
+                </div>
+              )}
+              <div className="google-modal-actions">
+                <button
+                  type="button"
+                  className="google-secondary-button"
+                  onClick={closeCampaignEditor}
+                  disabled={savingCampaign}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="google-primary-button"
+                  disabled={savingCampaign}
+                >
+                  {savingCampaign ? "Saving..." : "Save changes"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
     </div>
   );
