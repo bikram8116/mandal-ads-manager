@@ -30,7 +30,7 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         {
             "HOUSING",
             "EMPLOYMENT",
-            "CREDIT",
+            "FINANCIAL_PRODUCTS_SERVICES",
             "ISSUES_ELECTIONS_POLITICS"
         };
     private readonly HttpClient _httpClient;
@@ -445,10 +445,10 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         }
 
         var status = request.Status?.Trim().ToUpperInvariant();
-        if (status is not ("PAUSED" or "ACTIVE"))
+        if (status is not "PAUSED")
         {
             throw new MetaAdsApiException(
-                "Campaign status must be PAUSED or ACTIVE.",
+                "Meta campaigns must be created with status PAUSED. Set up the campaign's ad set and ad before activating it.",
                 StatusCodes.Status400BadRequest);
         }
 
@@ -468,7 +468,7 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
                 categories.Contains(normalizedCategory, StringComparer.Ordinal))
             {
                 throw new MetaAdsApiException(
-                    "Special ad categories must be unique supported values: HOUSING, EMPLOYMENT, CREDIT, or ISSUES_ELECTIONS_POLITICS.",
+                    "Special ad categories must be unique supported values: HOUSING, EMPLOYMENT, FINANCIAL_PRODUCTS_SERVICES, or ISSUES_ELECTIONS_POLITICS.",
                     StatusCodes.Status400BadRequest);
             }
 
@@ -508,8 +508,30 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
         var error = await ReadGraphApiErrorAsync(
             response,
             cancellationToken);
+        var detail = error?.UserMessage ?? error?.Message ?? fallbackMessage;
+        var diagnosticParts = new List<string>();
+        if (error?.Code is not null)
+        {
+            diagnosticParts.Add($"Meta error code {error.Code}");
+        }
+
+        if (error?.Subcode is not null)
+        {
+            diagnosticParts.Add($"subcode {error.Subcode}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(error?.TraceId))
+        {
+            diagnosticParts.Add($"trace ID {error.TraceId}");
+        }
+
+        if (diagnosticParts.Count > 0)
+        {
+            detail = $"{detail} ({string.Join(", ", diagnosticParts)}.)";
+        }
+
         return new MetaAdsApiException(
-            error?.Message ?? fallbackMessage,
+            detail,
             GetApiErrorStatusCode(response.StatusCode, error?.Code));
     }
 
@@ -604,5 +626,8 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
 
     private sealed record MetaGraphApiError(
         [property: JsonPropertyName("code")] int? Code,
-        [property: JsonPropertyName("message")] string? Message);
+        [property: JsonPropertyName("message")] string? Message,
+        [property: JsonPropertyName("error_subcode")] int? Subcode,
+        [property: JsonPropertyName("error_user_msg")] string? UserMessage,
+        [property: JsonPropertyName("fbtrace_id")] string? TraceId);
 }

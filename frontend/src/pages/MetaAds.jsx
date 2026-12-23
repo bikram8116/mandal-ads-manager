@@ -18,7 +18,10 @@ const objectives = [
 const specialAdCategories = [
   { value: "HOUSING", label: "Housing" },
   { value: "EMPLOYMENT", label: "Employment" },
-  { value: "CREDIT", label: "Credit" },
+  {
+    value: "FINANCIAL_PRODUCTS_SERVICES",
+    label: "Financial products and services",
+  },
   {
     value: "ISSUES_ELECTIONS_POLITICS",
     label: "Social issues, elections, or politics",
@@ -485,16 +488,16 @@ export default function MetaAds() {
             </label>
             <label className="form-field">
               <span>Initial status</span>
-              <select
+              <input
                 className="google-input"
-                value={campaignForm.status}
-                onChange={(event) =>
-                  updateCampaignForm("status", event.target.value)
-                }
-              >
-                <option value="PAUSED">Paused (recommended)</option>
-                <option value="ACTIVE">Active</option>
-              </select>
+                value="Paused"
+                readOnly
+                aria-describedby="meta-campaign-status-help"
+              />
+              <small id="meta-campaign-status-help">
+                Meta requires new campaigns to be created paused. Set up an ad
+                set and ad before activating the campaign.
+              </small>
             </label>
             <fieldset className="form-field meta-category-fieldset">
               <legend>Special ad categories</legend>
