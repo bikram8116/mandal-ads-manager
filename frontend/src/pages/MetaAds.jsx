@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 function MetaSymbol() {
   return (
@@ -16,6 +16,23 @@ const setupItems = [
 ];
 
 export default function MetaAds() {
+  const [searchParams] = useSearchParams();
+  const connectionResult = searchParams.get("metaAds");
+  const connectionMessage = connectionResult === "connected"
+    ? {
+      title: "Meta account connected",
+      description: "Your access token was securely stored. Campaign insights and controls are still in preview.",
+    }
+    : connectionResult === "denied"
+      ? {
+        title: "Connection not completed",
+        description: "Meta did not grant access. You can try connecting again when you are ready.",
+      }
+      : {
+        title: "Preview mode",
+        description: "Meta account connection is not configured yet. You can explore the workspace UI; no account or ads will be accessed.",
+      };
+
   return (
     <div className="meta-workspace">
       <Link to="/" className="back-link"><span aria-hidden="true">←</span> All platforms</Link>
@@ -28,12 +45,16 @@ export default function MetaAds() {
           <div className="integration-notice">
             <span className="notice-icon" aria-hidden="true">i</span>
             <div>
-              <strong>Preview mode</strong>
-              <p>Meta account connection is not configured yet. You can explore the workspace UI; no account or ads will be accessed.</p>
+              <strong>{connectionMessage.title}</strong>
+              <p>{connectionMessage.description}</p>
             </div>
           </div>
           <Link to="/" className="meta-primary-button">Back to platform choices <span aria-hidden="true">↗</span></Link>
-          <div className="button-caption">Meta Ads account connection will be added in a future update.</div>
+          <div className="button-caption">
+            {connectionResult === "connected"
+              ? "Campaign management and reporting will be added in a future update."
+              : "Meta Ads account connection from this workspace will be added in a future update."}
+          </div>
         </div>
         <div className="meta-hero-art" aria-hidden="true">
           <div className="art-orbit orbit-one" />

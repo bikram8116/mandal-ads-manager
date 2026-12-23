@@ -16,6 +16,7 @@ builder.Services.AddDbContext<AdsDbContext>(options =>
 builder.Services.AddDataProtection();
 builder.Services.AddHttpClient<IGoogleAdsOAuthService, GoogleAdsOAuthService>();
 builder.Services.AddHttpClient<IGoogleAdsApiService, GoogleAdsApiService>();
+builder.Services.AddHttpClient<IMetaAdsOAuthService, MetaAdsOAuthService>();
 
 builder.Services.AddCors(options =>
 {
@@ -48,6 +49,15 @@ using (var scope = app.Services.CreateScope())
         CREATE TABLE IF NOT EXISTS "GoogleAdsConnections" (
             "Id" INTEGER NOT NULL CONSTRAINT "PK_GoogleAdsConnections" PRIMARY KEY,
             "EncryptedRefreshToken" TEXT NOT NULL,
+            "UpdatedAtUtc" TEXT NOT NULL
+        );
+        """);
+    db.Database.ExecuteSqlRaw(
+        """
+        CREATE TABLE IF NOT EXISTS "MetaAdsConnections" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_MetaAdsConnections" PRIMARY KEY,
+            "EncryptedAccessToken" TEXT NOT NULL,
+            "ExpiresAtUtc" TEXT NULL,
             "UpdatedAtUtc" TEXT NOT NULL
         );
         """);

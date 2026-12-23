@@ -11,6 +11,13 @@ Accept: text/html
 
 ###
 
+# Configure MetaAds:AppId, MetaAds:AppSecret, and MetaAds:RedirectUri
+# before connecting; register the redirect URI in your Meta app.
+GET {{MandalAds.Api_HostAddress}}/api/meta-ads/connect
+Accept: text/html
+
+###
+
 # Replace the IDs with values returned by /api/google-ads/accounts and
 # /api/google-ads/campaigns/{customerId}.
 PUT {{MandalAds.Api_HostAddress}}/api/google-ads/campaigns/123456789
