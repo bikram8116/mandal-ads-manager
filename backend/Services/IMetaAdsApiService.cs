@@ -18,7 +18,7 @@ public interface IMetaAdsApiService
         string datePreset,
         CancellationToken cancellationToken);
 
-    Task<MetaAdsCampaignResponse> CreateCampaignAsync(
+    Task<MetaAdsCampaignCreationResponse> CreateCampaignAsync(
         CreateMetaAdsCampaignRequest request,
         CancellationToken cancellationToken);
 

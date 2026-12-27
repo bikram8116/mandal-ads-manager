@@ -41,16 +41,43 @@ Accept: application/json
 
 ###
 
-# Campaigns are created paused by default; include the categories that apply.
+# Replace the example Page ID and URLs with assets accessible to your Meta account.
+# Campaign, ad set, and ad are created in order and remain paused.
 POST {{MandalAds.Api_HostAddress}}/api/meta-ads/campaigns
 Content-Type: application/json
 
 {
   "accountId": "act_1234567890",
-  "name": "Website traffic campaign",
+  "name": "Summer Sale Campaign",
   "objective": "OUTCOME_TRAFFIC",
   "status": "PAUSED",
-  "specialAdCategories": []
+  "buyingType": "AUCTION",
+  "specialAdCategories": ["NONE"],
+  "adSet": {
+    "name": "Summer Sale Ad Set",
+    "dailyBudget": 50000,
+    "billingEvent": "LINK_CLICKS",
+    "optimizationGoal": "LINK_CLICKS",
+    "bidStrategy": "LOWEST_COST_WITHOUT_CAP",
+    "startTime": "2026-12-25T00:00:00+05:30",
+    "targeting": {
+      "ageMin": 18,
+      "ageMax": 45,
+      "genders": [],
+      "locations": ["IN"],
+      "interests": [],
+      "placements": ["facebook", "instagram"]
+    }
+  },
+  "creative": {
+    "pageId": "1234567890",
+    "message": "Discover our latest offers!",
+    "title": "Summer Sale",
+    "description": "Shop now",
+    "imageUrl": "https://example.com/image.jpg",
+    "link": "https://example.com",
+    "callToActionType": "LEARN_MORE"
+  }
 }
 
 ###
@@ -66,8 +93,8 @@ Content-Type: application/json
 
 ###
 
-# Replace the IDs with values returned by /api/google-ads/accounts and
-# /api/google-ads/campaigns/{customerId}.
+# Use an accountNumber returned by /api/google-ads/accounts and a campaign ID
+# returned by /api/google-ads/campaigns/{customerId}.
 PUT {{MandalAds.Api_HostAddress}}/api/google-ads/campaigns/123456789
 Content-Type: application/json
 

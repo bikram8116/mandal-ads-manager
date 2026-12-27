@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace MandalAds.Api.DTOs;
 
@@ -19,4 +20,24 @@ public sealed record CreateMetaAdsCampaignRequest
 
     [Required]
     public required IReadOnlyList<string> SpecialAdCategories { get; init; }
+
+    public IReadOnlyList<string>? SpecialAdCategoryCountry { get; init; }
+
+    public string? BuyingType { get; init; } = "AUCTION";
+
+    public string? BidStrategy { get; init; }
+
+    public long? SpendCap { get; init; }
+
+    public bool IsAdsetBudgetSharingEnabled { get; init; }
+
+    public bool? IsSkadnetworkAttribution { get; init; }
+
+    public JsonElement? PromotedObject { get; init; }
+
+    [Required]
+    public required CreateMetaAdsAdSetRequest AdSet { get; init; }
+
+    [Required]
+    public required CreateMetaAdsCreativeRequest Creative { get; init; }
 }

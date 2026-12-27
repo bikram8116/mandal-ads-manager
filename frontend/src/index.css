@@ -1643,6 +1643,102 @@ a {
   min-width: 210px;
 }
 
+.meta-campaign-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.meta-campaign-details-row > td {
+  padding: 0 !important;
+  background: #f8fafd;
+}
+
+.meta-campaign-details {
+  padding: 20px;
+  color: #202124;
+}
+
+.meta-campaign-details h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.meta-campaign-details h3:not(:first-child) {
+  margin-top: 22px;
+}
+
+.meta-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.meta-detail-grid > div {
+  min-width: 0;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border: 1px solid #e4e9ed;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.meta-detail-grid span {
+  color: #68737b;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.meta-detail-grid strong {
+  overflow-wrap: anywhere;
+  color: #202124;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.45;
+}
+
+.meta-ad-set-details,
+.meta-ad-details {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #dfe5e9;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.meta-ad-set-details h4,
+.meta-ad-details h6 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.meta-ad-set-details h4 span,
+.meta-ad-details h6 span {
+  margin-left: 7px;
+  color: #68737b;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.meta-ad-set-details h5 {
+  margin: 17px 0 9px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.meta-detail-empty {
+  margin: 0;
+  color: #68737b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .google-live-campaign-name,
 .google-campaign-id {
   display: block;
@@ -1773,6 +1869,19 @@ a {
   margin-top: 22px;
   display: grid;
   gap: 16px;
+}
+
+.meta-create-section {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e8eaed;
+}
+
+.meta-create-section h3 {
+  margin: 0;
+  color: #202124;
+  font-size: 15px;
 }
 
 .meta-category-fieldset {
@@ -2075,6 +2184,14 @@ a {
     padding-left: 12px;
     padding-right: 12px;
   }
+
+  .meta-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .meta-campaign-details {
+    padding: 15px;
+  }
 }
 
 @media (max-width: 420px) {
@@ -2094,5 +2211,9 @@ a {
   .meta-planning-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .meta-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

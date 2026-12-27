@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   createMetaAdsCampaign,
   disconnectMetaAds,
@@ -18,9 +18,74 @@ const objectives = [
   { value: "OUTCOME_SALES", label: "Sales" },
 ];
 
+const optimizationGoalOptions = [
+  { value: "AD_RECALL_LIFT", label: "Ad recall lift" },
+  { value: "APP_INSTALLS", label: "App installs" },
+  { value: "CONVERSATIONS", label: "Conversations" },
+  { value: "ENGAGED_USERS", label: "Engaged users" },
+  { value: "EVENT_RESPONSES", label: "Event responses" },
+  { value: "IMPRESSIONS", label: "Impressions" },
+  { value: "LANDING_PAGE_VIEWS", label: "Landing page views" },
+  { value: "LEAD_GENERATION", label: "Lead generation" },
+  { value: "LINK_CLICKS", label: "Link clicks" },
+  { value: "OFFSITE_CONVERSIONS", label: "Offsite conversions" },
+  { value: "PAGE_LIKES", label: "Page likes" },
+  { value: "POST_ENGAGEMENT", label: "Post engagement" },
+  { value: "REACH", label: "Reach" },
+  { value: "THRUPLAY", label: "ThruPlay" },
+  { value: "VALUE", label: "Value" },
+  {
+    value: "ADVERTISER_SILOED_VALUE",
+    label: "Advertiser siloed value",
+  },
+  {
+    value: "VISIT_INSTAGRAM_PROFILE",
+    label: "Instagram profile visits",
+  },
+];
+
+const optimizationGoalsByObjective = {
+  OUTCOME_AWARENESS: [
+    "AD_RECALL_LIFT",
+    "IMPRESSIONS",
+    "REACH",
+    "THRUPLAY",
+  ],
+  OUTCOME_TRAFFIC: [
+    "IMPRESSIONS",
+    "LANDING_PAGE_VIEWS",
+    "LINK_CLICKS",
+    "REACH",
+    "VISIT_INSTAGRAM_PROFILE",
+  ],
+  OUTCOME_ENGAGEMENT: [
+    "CONVERSATIONS",
+    "ENGAGED_USERS",
+    "EVENT_RESPONSES",
+    "PAGE_LIKES",
+    "POST_ENGAGEMENT",
+    "THRUPLAY",
+  ],
+  OUTCOME_LEADS: [
+    "CONVERSATIONS",
+    "LEAD_GENERATION",
+    "OFFSITE_CONVERSIONS",
+  ],
+  OUTCOME_APP_PROMOTION: ["APP_INSTALLS", "OFFSITE_CONVERSIONS"],
+  OUTCOME_SALES: [
+    "ADVERTISER_SILOED_VALUE",
+    "OFFSITE_CONVERSIONS",
+    "VALUE",
+  ],
+};
+
+const reservedOptimizationGoals = ["AD_RECALL_LIFT", "IMPRESSIONS", "REACH"];
+
 const specialAdCategories = [
+  { value: "NONE", label: "No special ad category" },
   { value: "HOUSING", label: "Housing" },
   { value: "EMPLOYMENT", label: "Employment" },
+  { value: "CREDIT", label: "Credit" },
   {
     value: "FINANCIAL_PRODUCTS_SERVICES",
     label: "Financial products and services",
@@ -29,6 +94,32 @@ const specialAdCategories = [
     value: "ISSUES_ELECTIONS_POLITICS",
     label: "Social issues, elections, or politics",
   },
+  {
+    value: "ONLINE_GAMBLING_AND_GAMING",
+    label: "Online gambling and gaming",
+  },
+];
+
+const placements = [
+  { value: "facebook", label: "Facebook" },
+  { value: "instagram", label: "Instagram" },
+  { value: "audience_network", label: "Audience Network" },
+  { value: "messenger", label: "Messenger" },
+];
+
+const callToActionTypes = [
+  "LEARN_MORE",
+  "SHOP_NOW",
+  "SIGN_UP",
+  "CONTACT_US",
+  "DOWNLOAD",
+  "GET_OFFER",
+  "GET_QUOTE",
+  "APPLY_NOW",
+  "SUBSCRIBE",
+  "WATCH_MORE",
+  "CALL_NOW",
+  "ORDER_NOW",
 ];
 
 const reportPeriods = [
@@ -39,11 +130,85 @@ const reportPeriods = [
   { value: "last_month", label: "Last month" },
 ];
 
+const billingEventsByOptimizationGoal = {
+  AD_RECALL_LIFT: ["IMPRESSIONS"],
+  ADVERTISER_SILOED_VALUE: ["IMPRESSIONS"],
+  APP_INSTALLS: ["APP_INSTALLS"],
+  CONVERSATIONS: ["IMPRESSIONS"],
+  ENGAGED_USERS: ["IMPRESSIONS"],
+  EVENT_RESPONSES: ["IMPRESSIONS"],
+  IMPRESSIONS: ["IMPRESSIONS"],
+  LANDING_PAGE_VIEWS: ["IMPRESSIONS"],
+  LEAD_GENERATION: ["IMPRESSIONS"],
+  LINK_CLICKS: ["LINK_CLICKS"],
+  OFFSITE_CONVERSIONS: ["IMPRESSIONS"],
+  POST_ENGAGEMENT: ["POST_ENGAGEMENT"],
+  PAGE_LIKES: ["PAGE_LIKES"],
+  REACH: ["IMPRESSIONS"],
+  THRUPLAY: ["THRUPLAY"],
+  VALUE: ["IMPRESSIONS"],
+  VISIT_INSTAGRAM_PROFILE: ["IMPRESSIONS"],
+};
+
+const billingEventLabels = {
+  APP_INSTALLS: "App installs",
+  IMPRESSIONS: "Impressions",
+  LINK_CLICKS: "Link clicks",
+  PAGE_LIKES: "Page likes",
+  POST_ENGAGEMENT: "Post engagement",
+  THRUPLAY: "ThruPlay",
+};
+
+function getOptimizationGoals(objective, buyingType, bidStrategy) {
+  const goals = optimizationGoalsByObjective[objective] ?? [];
+  const goalsForBuyingType = buyingType === "RESERVED"
+    ? goals.filter((goal) => reservedOptimizationGoals.includes(goal))
+    : goals;
+  return bidStrategy === "LOWEST_COST_WITH_MIN_ROAS"
+    ? goalsForBuyingType.filter((goal) => goal === "VALUE")
+    : goalsForBuyingType;
+}
+
+function defaultAdSetStartTime() {
+  const date = new Date(Date.now() + 60 * 60 * 1000);
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 16);
+}
+
 const createCampaignForm = () => ({
   name: "",
   objective: "OUTCOME_TRAFFIC",
   status: "PAUSED",
-  specialAdCategories: [],
+  buyingType: "AUCTION",
+  specialAdCategories: ["NONE"],
+  specialAdCategoryCountry: "IN",
+  adSet: {
+    name: "",
+    dailyBudget: "50000",
+    billingEvent: "LINK_CLICKS",
+    optimizationGoal: "LINK_CLICKS",
+    bidStrategy: "",
+    bidAmount: "",
+    roasAverageFloor: "",
+    startTime: defaultAdSetStartTime(),
+  },
+  targeting: {
+    ageMin: "18",
+    ageMax: "45",
+    genders: [],
+    locations: "IN",
+    interests: "",
+    placements: ["facebook", "instagram"],
+  },
+  creative: {
+    pageId: "",
+    message: "",
+    title: "",
+    description: "",
+    imageUrl: "",
+    link: "",
+    callToActionType: "LEARN_MORE",
+  },
 });
 
 function getErrorMessage(error) {
@@ -104,6 +269,32 @@ function formatSpend(value, currency) {
   return `${currency ? `${currency} ` : ""}${formatMetric(value, 2)}`;
 }
 
+function formatBudget(value, currency) {
+  if (value == null) {
+    return "—";
+  }
+
+  if (!currency) {
+    return `${formatMetric(value)} subunits`;
+  }
+
+  const formatter = new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+  });
+  const fractionDigits = formatter.resolvedOptions().maximumFractionDigits;
+  return formatter.format(Number(value) / 10 ** fractionDigits);
+}
+
+function formatDateTime(value) {
+  if (!value) {
+    return "—";
+  }
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
 export default function MetaAds() {
   const [accounts, setAccounts] = useState([]);
   const [selectedAccount, setSelectedAccount] = useState("");
@@ -112,6 +303,7 @@ export default function MetaAds() {
   const [pageError, setPageError] = useState("");
   const [notice, setNotice] = useState(getOAuthNotice);
   const [campaignResult, setCampaignResult] = useState(null);
+  const [expandedCampaignIds, setExpandedCampaignIds] = useState(() => new Set());
   const [reloadCampaigns, setReloadCampaigns] = useState(0);
   const [reportDatePreset, setReportDatePreset] = useState("last_30d");
   const [reportResult, setReportResult] = useState(null);
@@ -294,9 +486,179 @@ export default function MetaAds() {
   const reportCtr = reportTotals.impressions
     ? (reportTotals.clicks / reportTotals.impressions) * 100
     : 0;
+  const availableOptimizationGoals = getOptimizationGoals(
+    campaignForm.objective,
+    campaignForm.buyingType,
+    campaignForm.adSet.bidStrategy
+  );
+  const availableBillingEvents =
+    billingEventsByOptimizationGoal[campaignForm.adSet.optimizationGoal] ?? [
+      "IMPRESSIONS",
+    ];
 
   const updateCampaignForm = (key, value) => {
     setCampaignForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const updateCampaignObjective = (objective) => {
+    setCampaignForm((current) => {
+      const buyingType =
+        current.buyingType === "RESERVED" &&
+        objective !== "OUTCOME_AWARENESS"
+          ? "AUCTION"
+          : current.buyingType;
+      let bidStrategy = current.adSet.bidStrategy;
+      let validGoals = getOptimizationGoals(
+        objective,
+        buyingType,
+        bidStrategy
+      );
+      if (
+        validGoals.length === 0 &&
+        bidStrategy === "LOWEST_COST_WITH_MIN_ROAS"
+      ) {
+        bidStrategy = "";
+        validGoals = getOptimizationGoals(objective, buyingType, bidStrategy);
+      }
+      const optimizationGoal = validGoals.includes(
+        current.adSet.optimizationGoal
+      )
+        ? current.adSet.optimizationGoal
+        : validGoals[0];
+      const billingEvents =
+        billingEventsByOptimizationGoal[optimizationGoal] ?? ["IMPRESSIONS"];
+
+      return {
+        ...current,
+        objective,
+        buyingType,
+        adSet: {
+          ...current.adSet,
+          bidStrategy,
+          optimizationGoal,
+          billingEvent: billingEvents.includes(current.adSet.billingEvent)
+            ? current.adSet.billingEvent
+            : billingEvents[0],
+        },
+      };
+    });
+  };
+
+  const updateBuyingType = (buyingType) => {
+    setCampaignForm((current) => {
+      let bidStrategy = current.adSet.bidStrategy;
+      let validGoals = getOptimizationGoals(
+        current.objective,
+        buyingType,
+        bidStrategy
+      );
+      if (
+        validGoals.length === 0 &&
+        bidStrategy === "LOWEST_COST_WITH_MIN_ROAS"
+      ) {
+        bidStrategy = "";
+        validGoals = getOptimizationGoals(
+          current.objective,
+          buyingType,
+          bidStrategy
+        );
+      }
+      if (validGoals.length === 0) {
+        return current;
+      }
+
+      const optimizationGoal = validGoals.includes(
+        current.adSet.optimizationGoal
+      )
+        ? current.adSet.optimizationGoal
+        : validGoals[0];
+      const billingEvents =
+        billingEventsByOptimizationGoal[optimizationGoal] ?? ["IMPRESSIONS"];
+
+      return {
+        ...current,
+        buyingType,
+        adSet: {
+          ...current.adSet,
+          bidStrategy,
+          optimizationGoal,
+          billingEvent: billingEvents.includes(current.adSet.billingEvent)
+            ? current.adSet.billingEvent
+            : billingEvents[0],
+        },
+      };
+    });
+  };
+
+  const updateNestedCampaignForm = (section, key, value) => {
+    setCampaignForm((current) => ({
+      ...current,
+      [section]: { ...current[section], [key]: value },
+    }));
+  };
+
+  const updateOptimizationGoal = (value) => {
+    if (!availableOptimizationGoals.includes(value)) {
+      return;
+    }
+
+    const compatibleBillingEvents =
+      billingEventsByOptimizationGoal[value] ?? ["IMPRESSIONS"];
+    setCampaignForm((current) => ({
+      ...current,
+      adSet: {
+        ...current.adSet,
+        optimizationGoal: value,
+        billingEvent: compatibleBillingEvents.includes(
+          current.adSet.billingEvent
+        )
+          ? current.adSet.billingEvent
+          : compatibleBillingEvents[0],
+      },
+    }));
+  };
+
+  const updateBidStrategy = (bidStrategy) => {
+    if (
+      bidStrategy === "LOWEST_COST_WITH_MIN_ROAS" &&
+      !availableOptimizationGoals.includes("VALUE")
+    ) {
+      return;
+    }
+
+    const optimizationGoal =
+      bidStrategy === "LOWEST_COST_WITH_MIN_ROAS" &&
+      availableOptimizationGoals.includes("VALUE")
+        ? "VALUE"
+        : campaignForm.adSet.optimizationGoal;
+    const compatibleBillingEvents =
+      billingEventsByOptimizationGoal[optimizationGoal] ?? ["IMPRESSIONS"];
+
+    setCampaignForm((current) => ({
+      ...current,
+      adSet: {
+        ...current.adSet,
+        bidStrategy,
+        optimizationGoal,
+        billingEvent: compatibleBillingEvents.includes(
+          current.adSet.billingEvent
+        )
+          ? current.adSet.billingEvent
+          : compatibleBillingEvents[0],
+      },
+    }));
+  };
+
+  const toggleCampaignDetails = (campaignId) => {
+    setExpandedCampaignIds((current) => {
+      const next = new Set(current);
+      if (next.has(campaignId)) {
+        next.delete(campaignId);
+      } else {
+        next.add(campaignId);
+      }
+      return next;
+    });
   };
 
   const toggleSpecialAdCategory = (category) => {
@@ -304,14 +666,49 @@ export default function MetaAds() {
       ...current,
       specialAdCategories: current.specialAdCategories.includes(category)
         ? current.specialAdCategories.filter((item) => item !== category)
-        : [...current.specialAdCategories, category],
+        : category === "NONE"
+          ? ["NONE"]
+          : [
+              ...current.specialAdCategories.filter((item) => item !== "NONE"),
+              category,
+            ],
     }));
+  };
+
+  const toggleTargetingValue = (key, value) => {
+    setCampaignForm((current) => {
+      const values = current.targeting[key];
+      return {
+        ...current,
+        targeting: {
+          ...current.targeting,
+          [key]: values.includes(value)
+            ? values.filter((item) => item !== value)
+            : [...values, value],
+        },
+      };
+    });
   };
 
   const submitCampaign = async (event) => {
     event.preventDefault();
     setCreatingCampaign(true);
     setCreateCampaignError("");
+    const specialAdCategoryCountry = campaignForm.specialAdCategories.includes(
+      "NONE"
+    )
+      ? undefined
+      : campaignForm.specialAdCategoryCountry
+          .split(",")
+          .map((country) => country.trim().toUpperCase())
+          .filter(Boolean);
+    const requiresBidAmount =
+      campaignForm.adSet.bidStrategy === "LOWEST_COST_WITH_BID_CAP" ||
+      campaignForm.adSet.bidStrategy === "COST_CAP" ||
+      campaignForm.adSet.optimizationGoal === "REACH" ||
+      campaignForm.buyingType === "RESERVED";
+    const usesMinimumRoas =
+      campaignForm.adSet.bidStrategy === "LOWEST_COST_WITH_MIN_ROAS";
 
     try {
       const campaign = await createMetaAdsCampaign({
@@ -319,14 +716,59 @@ export default function MetaAds() {
         name: campaignForm.name.trim(),
         objective: campaignForm.objective,
         status: campaignForm.status,
+        buyingType: campaignForm.buyingType,
         specialAdCategories: campaignForm.specialAdCategories,
+        specialAdCategoryCountry: specialAdCategoryCountry?.length
+          ? specialAdCategoryCountry
+          : undefined,
+        adSet: {
+          name: campaignForm.adSet.name.trim(),
+          dailyBudget: Number(campaignForm.adSet.dailyBudget),
+          billingEvent: campaignForm.adSet.billingEvent,
+          optimizationGoal: campaignForm.adSet.optimizationGoal,
+          bidStrategy: campaignForm.adSet.bidStrategy || undefined,
+          bidAmount: requiresBidAmount && campaignForm.adSet.bidAmount
+            ? Number(campaignForm.adSet.bidAmount)
+            : undefined,
+          roasAverageFloor: usesMinimumRoas &&
+            campaignForm.adSet.roasAverageFloor
+            ? Number(campaignForm.adSet.roasAverageFloor)
+            : undefined,
+          startTime: new Date(campaignForm.adSet.startTime).toISOString(),
+          targeting: {
+            ageMin: Number(campaignForm.targeting.ageMin),
+            ageMax: Number(campaignForm.targeting.ageMax),
+            genders: campaignForm.targeting.genders,
+            locations: campaignForm.targeting.locations
+              .split(",")
+              .map((location) => location.trim().toUpperCase())
+              .filter(Boolean),
+            interests: campaignForm.targeting.interests
+              .split(",")
+              .map((interest) => interest.trim())
+              .filter(Boolean),
+            placements: campaignForm.targeting.placements,
+          },
+        },
+        creative: {
+          ...campaignForm.creative,
+          pageId: campaignForm.creative.pageId.trim(),
+          message: campaignForm.creative.message.trim(),
+          title: campaignForm.creative.title.trim(),
+          description: campaignForm.creative.description.trim() || null,
+          imageUrl: campaignForm.creative.imageUrl.trim(),
+          link: campaignForm.creative.link.trim(),
+        },
       });
-      setNotice(`Campaign created successfully (ID ${campaign.id}).`);
+      setNotice(
+        `Campaign, ad set, creative, and paused ad created successfully (campaign ID ${campaign.id}, ad ID ${campaign.adId}).`
+      );
       setCampaignForm(createCampaignForm());
       setShowCreateForm(false);
       setReloadCampaigns((current) => current + 1);
     } catch (error) {
       setCreateCampaignError(getErrorMessage(error));
+      setReloadCampaigns((current) => current + 1);
     } finally {
       setCreatingCampaign(false);
     }
@@ -597,34 +1039,127 @@ export default function MetaAds() {
               <tbody>
                 {campaigns.map((campaign) => {
                   const status = campaign.effectiveStatus || campaign.status;
+                  const isExpanded = expandedCampaignIds.has(campaign.id);
+                  const adSets = Array.isArray(campaign.adSets)
+                    ? campaign.adSets
+                    : [];
                   return (
-                    <tr key={campaign.id}>
-                      <td>
-                        <strong className="google-live-campaign-name">
-                          {campaign.name || "Untitled campaign"}
-                        </strong>
-                        <span className="google-campaign-id">ID {campaign.id}</span>
-                      </td>
-                      <td>{formatCampaignValue(campaign.objective)}</td>
-                      <td>
-                        <span
-                          className={`campaign-status status-${(status || "unknown").toLowerCase()}`}
-                        >
-                          {formatCampaignValue(status)}
-                        </span>
-                      </td>
-                      <td>{campaign.createdTime?.split("T")[0] || "—"}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="google-text-button"
-                          onClick={() => startEditingCampaign(campaign)}
-                          disabled={savingCampaign}
-                        >
-                          Edit
-                        </button>
-                      </td>
-                    </tr>
+                    <Fragment key={campaign.id}>
+                      <tr>
+                        <td>
+                          <strong className="google-live-campaign-name">
+                            {campaign.name || "Untitled campaign"}
+                          </strong>
+                          <span className="google-campaign-id">ID {campaign.id}</span>
+                        </td>
+                        <td>{formatCampaignValue(campaign.objective)}</td>
+                        <td>
+                          <span
+                            className={`campaign-status status-${(status || "unknown").toLowerCase()}`}
+                          >
+                            {formatCampaignValue(status)}
+                          </span>
+                        </td>
+                        <td>{campaign.createdTime?.split("T")[0] || "—"}</td>
+                        <td>
+                          <div className="meta-campaign-row-actions">
+                            <button
+                              type="button"
+                              className="google-text-button"
+                              aria-expanded={isExpanded}
+                              onClick={() => toggleCampaignDetails(campaign.id)}
+                            >
+                              {isExpanded ? "Hide details" : "View details"}
+                            </button>
+                            <button
+                              type="button"
+                              className="google-text-button"
+                              onClick={() => startEditingCampaign(campaign)}
+                              disabled={savingCampaign}
+                            >
+                              Edit
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr className="meta-campaign-details-row">
+                          <td colSpan="5">
+                            <div className="meta-campaign-details">
+                              <h3>Campaign settings</h3>
+                              <div className="meta-detail-grid">
+                                <div><span>Objective</span><strong>{formatCampaignValue(campaign.objective)}</strong></div>
+                                <div><span>Status</span><strong>{formatCampaignValue(campaign.status)}</strong></div>
+                                <div><span>Effective status</span><strong>{formatCampaignValue(campaign.effectiveStatus)}</strong></div>
+                                <div><span>Buying type</span><strong>{formatCampaignValue(campaign.buyingType)}</strong></div>
+                                <div><span>Bid strategy</span><strong>{formatCampaignValue(campaign.bidStrategy)}</strong></div>
+                                <div><span>Daily budget</span><strong>{formatBudget(campaign.dailyBudget, selectedAccountDetails?.currency)}</strong></div>
+                                <div><span>Lifetime budget</span><strong>{formatBudget(campaign.lifetimeBudget, selectedAccountDetails?.currency)}</strong></div>
+                                <div><span>Spend cap</span><strong>{formatBudget(campaign.spendCap, selectedAccountDetails?.currency)}</strong></div>
+                                <div><span>Start time</span><strong>{formatDateTime(campaign.startTime)}</strong></div>
+                                <div><span>Stop time</span><strong>{formatDateTime(campaign.stopTime)}</strong></div>
+                                <div><span>Special ad category country</span><strong>{campaign.specialAdCategoryCountry?.join(", ") || "—"}</strong></div>
+                                <div><span>Ad set budget sharing</span><strong>{campaign.isAdSetBudgetSharingEnabled == null ? "—" : campaign.isAdSetBudgetSharingEnabled ? "Enabled" : "Disabled"}</strong></div>
+                                <div><span>Special ad categories</span><strong>{campaign.specialAdCategories?.map(formatCampaignValue).join(", ") || "—"}</strong></div>
+                              </div>
+                              <h3>Ad sets</h3>
+                              {adSets.length === 0 ? (
+                                <p className="meta-detail-empty">
+                                  No ad sets were returned for this campaign. The campaign may have been created before ad set creation failed.
+                                </p>
+                              ) : (
+                                adSets.map((adSet) => (
+                                  <section className="meta-ad-set-details" key={adSet.id}>
+                                    <h4>{adSet.name || "Untitled ad set"} <span>ID {adSet.id}</span></h4>
+                                    <div className="meta-detail-grid">
+                                      <div><span>Status</span><strong>{formatCampaignValue(adSet.status)}</strong></div>
+                                      <div><span>Daily budget</span><strong>{formatBudget(adSet.dailyBudget, selectedAccountDetails?.currency)}</strong></div>
+                                      <div><span>Lifetime budget</span><strong>{formatBudget(adSet.lifetimeBudget, selectedAccountDetails?.currency)}</strong></div>
+                                      <div><span>Billing event</span><strong>{formatCampaignValue(adSet.billingEvent)}</strong></div>
+                                      <div><span>Optimization goal</span><strong>{formatCampaignValue(adSet.optimizationGoal)}</strong></div>
+                                      <div><span>Bid strategy</span><strong>{formatCampaignValue(adSet.bidStrategy)}</strong></div>
+                                      <div><span>Bid amount</span><strong>{formatBudget(adSet.bidAmount, selectedAccountDetails?.currency)}</strong></div>
+                                      <div><span>Start time</span><strong>{formatDateTime(adSet.startTime)}</strong></div>
+                                      <div><span>End time</span><strong>{formatDateTime(adSet.endTime)}</strong></div>
+                                    </div>
+                                    <h5>Targeting</h5>
+                                    <div className="meta-detail-grid">
+                                      <div><span>Age range</span><strong>{adSet.targeting?.ageMin ?? "—"}–{adSet.targeting?.ageMax ?? "—"}</strong></div>
+                                      <div><span>Genders</span><strong>{adSet.targeting?.genders?.map((gender) => gender === 1 ? "Male" : gender === 2 ? "Female" : gender).join(", ") || "All"}</strong></div>
+                                      <div><span>Locations</span><strong>{adSet.targeting?.locations?.join(", ") || "—"}</strong></div>
+                                      <div><span>Interests</span><strong>{adSet.targeting?.interests?.join(", ") || "—"}</strong></div>
+                                      <div><span>Placements</span><strong>{adSet.targeting?.placements?.map(formatCampaignValue).join(", ") || "—"}</strong></div>
+                                    </div>
+                                    <h5>Ads and creatives</h5>
+                                    {Array.isArray(adSet.ads) && adSet.ads.length > 0 ? (
+                                      adSet.ads.map((ad) => (
+                                        <div className="meta-ad-details" key={ad.id}>
+                                          <h6>{ad.name || "Untitled ad"} <span>ID {ad.id}</span></h6>
+                                          <div className="meta-detail-grid">
+                                            <div><span>Status</span><strong>{formatCampaignValue(ad.status)}</strong></div>
+                                            <div><span>Creative ID</span><strong>{ad.creative?.id || "—"}</strong></div>
+                                            <div><span>Creative name</span><strong>{ad.creative?.name || "—"}</strong></div>
+                                            <div><span>Page ID</span><strong>{ad.creative?.pageId || "—"}</strong></div>
+                                            <div><span>Message</span><strong>{ad.creative?.message || "—"}</strong></div>
+                                            <div><span>Title</span><strong>{ad.creative?.title || "—"}</strong></div>
+                                            <div><span>Description</span><strong>{ad.creative?.description || "—"}</strong></div>
+                                            <div><span>Image URL</span><strong>{ad.creative?.imageUrl || "—"}</strong></div>
+                                            <div><span>Destination link</span><strong>{ad.creative?.link || "—"}</strong></div>
+                                            <div><span>Call to action</span><strong>{formatCampaignValue(ad.creative?.callToActionType)}</strong></div>
+                                          </div>
+                                        </div>
+                                      ))
+                                    ) : (
+                                      <p className="meta-detail-empty">No ads were returned for this ad set.</p>
+                                    )}
+                                  </section>
+                                ))
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -769,70 +1304,552 @@ export default function MetaAds() {
             </div>
           </div>
           <form className="google-edit-form" onSubmit={submitCampaign}>
-            <label className="form-field">
-              <span>Campaign name</span>
-              <input
-                className="google-input"
-                value={campaignForm.name}
-                onChange={(event) =>
-                  updateCampaignForm("name", event.target.value)
-                }
-                maxLength={255}
-                required
-              />
-            </label>
-            <label className="form-field">
-              <span>Objective</span>
-              <select
-                className="google-input"
-                value={campaignForm.objective}
-                onChange={(event) =>
-                  updateCampaignForm("objective", event.target.value)
-                }
-              >
-                {objectives.map((objective) => (
-                  <option key={objective.value} value={objective.value}>
-                    {objective.label}
+            <div className="meta-create-section">
+              <h3>Campaign</h3>
+              <label className="form-field">
+                <span>Campaign name</span>
+                <input
+                  className="google-input"
+                  value={campaignForm.name}
+                  onChange={(event) =>
+                    updateCampaignForm("name", event.target.value)
+                  }
+                  maxLength={255}
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Objective</span>
+                <select
+                  className="google-input"
+                  value={campaignForm.objective}
+                  onChange={(event) =>
+                    updateCampaignObjective(event.target.value)
+                  }
+                >
+                  {objectives.map((objective) => (
+                    <option
+                      key={objective.value}
+                      value={objective.value}
+                      disabled={
+                        campaignForm.buyingType === "RESERVED" &&
+                        objective.value !== "OUTCOME_AWARENESS"
+                      }
+                    >
+                      {objective.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="form-field">
+                <span>Buying type</span>
+                <select
+                  className="google-input"
+                  value={campaignForm.buyingType}
+                  onChange={(event) =>
+                    updateBuyingType(event.target.value)
+                  }
+                >
+                  <option value="AUCTION">Auction</option>
+                  <option
+                    value="RESERVED"
+                    disabled={campaignForm.objective !== "OUTCOME_AWARENESS"}
+                  >
+                    Reserved (awareness only)
                   </option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field">
-              <span>Initial status</span>
-              <input
-                className="google-input"
-                value="Paused"
-                readOnly
-                aria-describedby="meta-campaign-status-help"
-              />
-              <small id="meta-campaign-status-help">
-                Meta requires new campaigns to be created paused. Set up an ad
-                set and ad before activating the campaign.
-              </small>
-            </label>
-            <fieldset className="form-field meta-category-fieldset">
-              <legend>Special ad categories</legend>
-              <p className="google-muted-copy">
-                Select every category that applies. Leave unchecked if none apply.
-              </p>
-              <div className="meta-category-options">
-                {specialAdCategories.map((category) => (
-                  <label key={category.value}>
-                    <input
-                      type="checkbox"
-                      checked={campaignForm.specialAdCategories.includes(
-                        category.value
-                      )}
-                      onChange={() => toggleSpecialAdCategory(category.value)}
-                    />
-                    <span>{category.label}</span>
-                  </label>
-                ))}
+                </select>
+                {campaignForm.buyingType === "RESERVED" && (
+                  <small>
+                    Reserved buying supports awareness campaigns with reach,
+                    impressions, or ad recall lift goals.
+                  </small>
+                )}
+              </label>
+              <label className="form-field">
+                <span>Status</span>
+                <input className="google-input" value="Paused" readOnly />
+                <small>
+                  The campaign, ad set, and ad are created paused.
+                </small>
+              </label>
+              <fieldset className="form-field meta-category-fieldset">
+                <legend>Special ad categories</legend>
+                <p className="google-muted-copy">
+                  Select every category that applies. “No special ad category”
+                  cannot be combined with another category.
+                </p>
+                <div className="meta-category-options">
+                  {specialAdCategories.map((category) => (
+                    <label key={category.value}>
+                      <input
+                        type="checkbox"
+                        checked={campaignForm.specialAdCategories.includes(
+                          category.value
+                        )}
+                        onChange={() => toggleSpecialAdCategory(category.value)}
+                      />
+                      <span>{category.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {!campaignForm.specialAdCategories.includes("NONE") && (
+                <label className="form-field">
+                  <span>Special ad category countries</span>
+                  <input
+                    className="google-input"
+                    value={campaignForm.specialAdCategoryCountry}
+                    onChange={(event) =>
+                      updateCampaignForm(
+                        "specialAdCategoryCountry",
+                        event.target.value
+                      )
+                    }
+                    placeholder="IN, US"
+                  />
+                  <small>
+                    Enter comma-separated ISO country codes when applicable.
+                  </small>
+                </label>
+              )}
+            </div>
+
+            <div className="meta-create-section">
+              <h3>Ad set</h3>
+              <label className="form-field">
+                <span>Ad set name</span>
+                <input
+                  className="google-input"
+                  value={campaignForm.adSet.name}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "adSet",
+                      "name",
+                      event.target.value
+                    )
+                  }
+                  maxLength={255}
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Daily budget (currency subunits)</span>
+                <input
+                  className="google-input"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={campaignForm.adSet.dailyBudget}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "adSet",
+                      "dailyBudget",
+                      event.target.value
+                    )
+                  }
+                  required
+                />
+                <small>
+                  For example, 50000 is 500.00 in a currency with 100 subunits
+                  per unit.
+                </small>
+              </label>
+              <label className="form-field">
+                <span>Billing event</span>
+                <select
+                  className="google-input"
+                  value={campaignForm.adSet.billingEvent}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "adSet",
+                      "billingEvent",
+                      event.target.value
+                    )
+                  }
+                >
+                  {availableBillingEvents.map((billingEvent) => (
+                    <option key={billingEvent} value={billingEvent}>
+                      {billingEventLabels[billingEvent] || billingEvent}
+                    </option>
+                  ))}
+                </select>
+                <small>
+                  Billing events are limited to those compatible with the selected
+                  optimization goal.
+                </small>
+              </label>
+              <label className="form-field">
+                <span>Optimization goal</span>
+                <select
+                  className="google-input"
+                  value={campaignForm.adSet.optimizationGoal}
+                  onChange={(event) => updateOptimizationGoal(event.target.value)}
+                >
+                  {availableOptimizationGoals.map((goal) => (
+                    <option key={goal} value={goal}>
+                      {optimizationGoalOptions.find(
+                        (option) => option.value === goal
+                      )?.label ?? goal}
+                    </option>
+                  ))}
+                </select>
+                <small>
+                  Goals are filtered to those compatible with this campaign
+                  objective and buying type.
+                </small>
+              </label>
+              <label className="form-field">
+                <span>Bid strategy</span>
+                <select
+                  className="google-input"
+                  value={campaignForm.adSet.bidStrategy}
+                  onChange={(event) => updateBidStrategy(event.target.value)}
+                >
+                  <option value="">Meta default</option>
+                  <option value="LOWEST_COST_WITHOUT_CAP">
+                    Lowest cost without cap
+                  </option>
+                  <option value="LOWEST_COST_WITH_BID_CAP">
+                    Lowest cost with bid cap
+                  </option>
+                  <option value="COST_CAP">Cost cap</option>
+                  <option
+                    value="LOWEST_COST_WITH_MIN_ROAS"
+                    disabled={
+                      !getOptimizationGoals(
+                        campaignForm.objective,
+                        campaignForm.buyingType
+                      ).includes("VALUE")
+                    }
+                  >
+                    Lowest cost with minimum ROAS
+                  </option>
+                </select>
+              </label>
+              {(
+                campaignForm.adSet.bidStrategy ===
+                  "LOWEST_COST_WITH_BID_CAP" ||
+                campaignForm.adSet.bidStrategy === "COST_CAP" ||
+                campaignForm.adSet.optimizationGoal === "REACH" ||
+                campaignForm.buyingType === "RESERVED"
+              ) && (
+                <label className="form-field">
+                  <span>Bid amount</span>
+                  <input
+                    className="google-input"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={campaignForm.adSet.bidAmount}
+                    onChange={(event) =>
+                      updateNestedCampaignForm(
+                        "adSet",
+                        "bidAmount",
+                        event.target.value
+                      )
+                    }
+                    required
+                  />
+                  <small>
+                    Required for reach optimization, reserved buying, and bid
+                    or cost cap strategies.
+                  </small>
+                </label>
+              )}
+              {campaignForm.adSet.bidStrategy ===
+                "LOWEST_COST_WITH_MIN_ROAS" && (
+                <label className="form-field">
+                  <span>ROAS average floor</span>
+                  <input
+                    className="google-input"
+                    type="number"
+                    min="0.0001"
+                    step="0.0001"
+                    value={campaignForm.adSet.roasAverageFloor}
+                    onChange={(event) =>
+                      updateNestedCampaignForm(
+                        "adSet",
+                        "roasAverageFloor",
+                        event.target.value
+                      )
+                    }
+                    required
+                  />
+                  <small>
+                    Enter a ROAS multiplier; for example, 2.0 means 2x. This is
+                    converted to Meta’s required scaled value automatically.
+                  </small>
+                </label>
+              )}
+              <label className="form-field">
+                <span>Start time</span>
+                <input
+                  className="google-input"
+                  type="datetime-local"
+                  value={campaignForm.adSet.startTime}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "adSet",
+                      "startTime",
+                      event.target.value
+                    )
+                  }
+                  required
+                />
+                <small>
+                  Interpreted in your browser’s local time and sent to Meta as
+                  an ISO 8601 timestamp.
+                </small>
+              </label>
+            </div>
+
+            <div className="meta-create-section">
+              <h3>Audience and placements</h3>
+              <div className="form-grid">
+                <label className="form-field">
+                  <span>Minimum age</span>
+                  <input
+                    className="google-input"
+                    type="number"
+                    min="18"
+                    max="65"
+                    value={campaignForm.targeting.ageMin}
+                    onChange={(event) =>
+                      updateNestedCampaignForm(
+                        "targeting",
+                        "ageMin",
+                        event.target.value
+                      )
+                    }
+                    required
+                  />
+                </label>
+                <label className="form-field">
+                  <span>Maximum age</span>
+                  <input
+                    className="google-input"
+                    type="number"
+                    min="18"
+                    max="65"
+                    value={campaignForm.targeting.ageMax}
+                    onChange={(event) =>
+                      updateNestedCampaignForm(
+                        "targeting",
+                        "ageMax",
+                        event.target.value
+                      )
+                    }
+                    required
+                  />
+                </label>
               </div>
-            </fieldset>
+              <label className="form-field">
+                <span>Target countries</span>
+                <input
+                  className="google-input"
+                  value={campaignForm.targeting.locations}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "targeting",
+                      "locations",
+                      event.target.value
+                    )
+                  }
+                  placeholder="IN, US"
+                  required
+                />
+                <small>
+                  Enter comma-separated ISO country codes, such as IN for India.
+                </small>
+              </label>
+              <fieldset className="form-field meta-category-fieldset">
+                <legend>Genders</legend>
+                <p className="google-muted-copy">
+                  Leave both unchecked to include all genders.
+                </p>
+                <div className="meta-category-options">
+                  {[{ value: 1, label: "Male" }, { value: 2, label: "Female" }].map(
+                    (gender) => (
+                      <label key={gender.value}>
+                        <input
+                          type="checkbox"
+                          checked={campaignForm.targeting.genders.includes(
+                            gender.value
+                          )}
+                          onChange={() =>
+                            toggleTargetingValue("genders", gender.value)
+                          }
+                        />
+                        <span>{gender.label}</span>
+                      </label>
+                    )
+                  )}
+                </div>
+              </fieldset>
+              <label className="form-field">
+                <span>Interest IDs (optional)</span>
+                <input
+                  className="google-input"
+                  value={campaignForm.targeting.interests}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "targeting",
+                      "interests",
+                      event.target.value
+                    )
+                  }
+                  placeholder="Meta interest IDs, comma separated"
+                />
+                <small>
+                  Meta requires interest IDs, not interest names.
+                </small>
+              </label>
+              <fieldset className="form-field meta-category-fieldset">
+                <legend>Placements</legend>
+                <div className="meta-category-options">
+                  {placements.map((placement) => (
+                    <label key={placement.value}>
+                      <input
+                        type="checkbox"
+                        checked={campaignForm.targeting.placements.includes(
+                          placement.value
+                        )}
+                        onChange={() =>
+                          toggleTargetingValue(
+                            "placements",
+                            placement.value
+                          )
+                        }
+                      />
+                      <span>{placement.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+
+            <div className="meta-create-section">
+              <h3>Ad creative</h3>
+              <label className="form-field">
+                <span>Facebook Page ID</span>
+                <input
+                  className="google-input"
+                  value={campaignForm.creative.pageId}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "creative",
+                      "pageId",
+                      event.target.value
+                    )
+                  }
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Primary text</span>
+                <textarea
+                  className="google-input"
+                  value={campaignForm.creative.message}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "creative",
+                      "message",
+                      event.target.value
+                    )
+                  }
+                  maxLength={5000}
+                  rows={3}
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Headline</span>
+                <input
+                  className="google-input"
+                  value={campaignForm.creative.title}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "creative",
+                      "title",
+                      event.target.value
+                    )
+                  }
+                  maxLength={255}
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Description (optional)</span>
+                <input
+                  className="google-input"
+                  value={campaignForm.creative.description}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "creative",
+                      "description",
+                      event.target.value
+                    )
+                  }
+                  maxLength={1000}
+                />
+              </label>
+              <label className="form-field">
+                <span>Image URL</span>
+                <input
+                  className="google-input"
+                  type="url"
+                  value={campaignForm.creative.imageUrl}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "creative",
+                      "imageUrl",
+                      event.target.value
+                    )
+                  }
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Destination link</span>
+                <input
+                  className="google-input"
+                  type="url"
+                  value={campaignForm.creative.link}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "creative",
+                      "link",
+                      event.target.value
+                    )
+                  }
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Call to action</span>
+                <select
+                  className="google-input"
+                  value={campaignForm.creative.callToActionType}
+                  onChange={(event) =>
+                    updateNestedCampaignForm(
+                      "creative",
+                      "callToActionType",
+                      event.target.value
+                    )
+                  }
+                >
+                  {callToActionTypes.map((callToActionType) => (
+                    <option key={callToActionType} value={callToActionType}>
+                      {formatCampaignValue(callToActionType)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
             <p className="google-muted-copy">
-              This creates the campaign only. An ad set and ad must be created
-              separately before the campaign can deliver.
+              Meta creates the campaign, ad set, creative, and ad in order.
+              They all remain paused until you activate them in Meta.
             </p>
             {createCampaignError && (
               <div className="google-error" role="alert">

@@ -224,7 +224,7 @@ public sealed class MetaAdsController : ControllerBase
 
     [HttpPost("campaigns")]
     [ProducesResponseType(
-        typeof(MetaAdsCampaignResponse),
+        typeof(MetaAdsCampaignCreationResponse),
         StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
