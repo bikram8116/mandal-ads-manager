@@ -93,6 +93,11 @@ Content-Type: application/json
 
 ###
 
+# Replace the campaign ID with one returned by /api/meta-ads/campaigns.
+DELETE {{MandalAds.Api_HostAddress}}/api/meta-ads/campaigns/1234567890
+
+###
+
 # Use an accountNumber returned by /api/google-ads/accounts and a campaign ID
 # returned by /api/google-ads/campaigns/{customerId}.
 PUT {{MandalAds.Api_HostAddress}}/api/google-ads/campaigns/123456789

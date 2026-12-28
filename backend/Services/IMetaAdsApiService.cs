@@ -26,4 +26,8 @@ public interface IMetaAdsApiService
         string campaignId,
         UpdateMetaAdsCampaignRequest request,
         CancellationToken cancellationToken);
+
+    Task DeleteCampaignAsync(
+        string campaignId,
+        CancellationToken cancellationToken);
 }

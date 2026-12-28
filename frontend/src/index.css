@@ -1609,6 +1609,14 @@ a {
   opacity: 0.6;
 }
 
+.meta-delete-button {
+  color: #b3261e;
+}
+
+.meta-delete-button:hover:not(:disabled) {
+  background: #fce8e6;
+}
+
 .google-resource-list {
   margin-top: 13px;
   padding: 12px;

@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   createMetaAdsCampaign,
+  deleteMetaAdsCampaign,
   disconnectMetaAds,
   getMetaAdsAccounts,
   getMetaAdsCampaigns,
@@ -187,7 +188,7 @@ const createCampaignForm = () => ({
     dailyBudget: "50000",
     billingEvent: "LINK_CLICKS",
     optimizationGoal: "LINK_CLICKS",
-    bidStrategy: "",
+    bidStrategy: "LOWEST_COST_WITHOUT_CAP",
     bidAmount: "",
     roasAverageFloor: "",
     startTime: defaultAdSetStartTime(),
@@ -317,6 +318,7 @@ export default function MetaAds() {
   const [editCampaignStatus, setEditCampaignStatus] = useState("PAUSED");
   const [savingCampaign, setSavingCampaign] = useState(false);
   const [editCampaignError, setEditCampaignError] = useState("");
+  const [deletingCampaignId, setDeletingCampaignId] = useState("");
 
   const applyAccounts = useCallback((response) => {
     const nextAccounts = Array.isArray(response.accounts)
@@ -504,7 +506,7 @@ export default function MetaAds() {
     setCampaignForm((current) => {
       const buyingType =
         current.buyingType === "RESERVED" &&
-        objective !== "OUTCOME_AWARENESS"
+          objective !== "OUTCOME_AWARENESS"
           ? "AUCTION"
           : current.buyingType;
       let bidStrategy = current.adSet.bidStrategy;
@@ -628,7 +630,7 @@ export default function MetaAds() {
 
     const optimizationGoal =
       bidStrategy === "LOWEST_COST_WITH_MIN_ROAS" &&
-      availableOptimizationGoals.includes("VALUE")
+        availableOptimizationGoals.includes("VALUE")
         ? "VALUE"
         : campaignForm.adSet.optimizationGoal;
     const compatibleBillingEvents =
@@ -669,9 +671,9 @@ export default function MetaAds() {
         : category === "NONE"
           ? ["NONE"]
           : [
-              ...current.specialAdCategories.filter((item) => item !== "NONE"),
-              category,
-            ],
+            ...current.specialAdCategories.filter((item) => item !== "NONE"),
+            category,
+          ],
     }));
   };
 
@@ -699,9 +701,9 @@ export default function MetaAds() {
     )
       ? undefined
       : campaignForm.specialAdCategoryCountry
-          .split(",")
-          .map((country) => country.trim().toUpperCase())
-          .filter(Boolean);
+        .split(",")
+        .map((country) => country.trim().toUpperCase())
+        .filter(Boolean);
     const requiresBidAmount =
       campaignForm.adSet.bidStrategy === "LOWEST_COST_WITH_BID_CAP" ||
       campaignForm.adSet.bidStrategy === "COST_CAP" ||
@@ -815,6 +817,33 @@ export default function MetaAds() {
       setEditCampaignError(getErrorMessage(error));
     } finally {
       setSavingCampaign(false);
+    }
+  };
+
+  const deleteCampaign = async (campaign) => {
+    const name = campaign.name || "Untitled campaign";
+    const confirmed = window.confirm(
+      `Delete "${name}" (ID ${campaign.id})? This action cannot be undone.`
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingCampaignId(campaign.id);
+    setPageError("");
+    try {
+      await deleteMetaAdsCampaign(campaign.id);
+      setNotice(`Campaign "${name}" deleted successfully.`);
+      setExpandedCampaignIds((current) => {
+        const next = new Set(current);
+        next.delete(campaign.id);
+        return next;
+      });
+      setReloadCampaigns((current) => current + 1);
+    } catch (error) {
+      setPageError(getErrorMessage(error));
+    } finally {
+      setDeletingCampaignId("");
     }
   };
 
@@ -1078,6 +1107,16 @@ export default function MetaAds() {
                               disabled={savingCampaign}
                             >
                               Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="google-text-button meta-delete-button"
+                              onClick={() => deleteCampaign(campaign)}
+                              disabled={Boolean(deletingCampaignId)}
+                            >
+                              {deletingCampaignId === campaign.id
+                                ? "Deleting..."
+                                : "Delete"}
                             </button>
                           </div>
                         </td>
@@ -1505,7 +1544,9 @@ export default function MetaAds() {
                   value={campaignForm.adSet.bidStrategy}
                   onChange={(event) => updateBidStrategy(event.target.value)}
                 >
-                  <option value="">Meta default</option>
+                  <option value="LOWEST_COST_WITHOUT_CAP">
+                    Meta default
+                  </option>
                   <option value="LOWEST_COST_WITHOUT_CAP">
                     Lowest cost without cap
                   </option>
@@ -1528,59 +1569,59 @@ export default function MetaAds() {
               </label>
               {(
                 campaignForm.adSet.bidStrategy ===
-                  "LOWEST_COST_WITH_BID_CAP" ||
+                "LOWEST_COST_WITH_BID_CAP" ||
                 campaignForm.adSet.bidStrategy === "COST_CAP" ||
                 campaignForm.adSet.optimizationGoal === "REACH" ||
                 campaignForm.buyingType === "RESERVED"
               ) && (
-                <label className="form-field">
-                  <span>Bid amount</span>
-                  <input
-                    className="google-input"
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={campaignForm.adSet.bidAmount}
-                    onChange={(event) =>
-                      updateNestedCampaignForm(
-                        "adSet",
-                        "bidAmount",
-                        event.target.value
-                      )
-                    }
-                    required
-                  />
-                  <small>
-                    Required for reach optimization, reserved buying, and bid
-                    or cost cap strategies.
-                  </small>
-                </label>
-              )}
+                  <label className="form-field">
+                    <span>Bid amount</span>
+                    <input
+                      className="google-input"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={campaignForm.adSet.bidAmount}
+                      onChange={(event) =>
+                        updateNestedCampaignForm(
+                          "adSet",
+                          "bidAmount",
+                          event.target.value
+                        )
+                      }
+                      required
+                    />
+                    <small>
+                      Required for reach optimization, reserved buying, and bid
+                      or cost cap strategies.
+                    </small>
+                  </label>
+                )}
               {campaignForm.adSet.bidStrategy ===
                 "LOWEST_COST_WITH_MIN_ROAS" && (
-                <label className="form-field">
-                  <span>ROAS average floor</span>
-                  <input
-                    className="google-input"
-                    type="number"
-                    min="0.0001"
-                    step="0.0001"
-                    value={campaignForm.adSet.roasAverageFloor}
-                    onChange={(event) =>
-                      updateNestedCampaignForm(
-                        "adSet",
-                        "roasAverageFloor",
-                        event.target.value
-                      )
-                    }
-                    required
-                  />
-                  <small>
-                    Enter a ROAS multiplier; for example, 2.0 means 2x. This is
-                    converted to Meta’s required scaled value automatically.
-                  </small>
-                </label>
-              )}
+                  <label className="form-field">
+                    <span>ROAS average floor</span>
+                    <input
+                      className="google-input"
+                      type="number"
+                      min="0.0001"
+                      step="0.0001"
+                      value={campaignForm.adSet.roasAverageFloor}
+                      onChange={(event) =>
+                        updateNestedCampaignForm(
+                          "adSet",
+                          "roasAverageFloor",
+                          event.target.value
+                        )
+                      }
+                      required
+                    />
+                    <small>
+                      Enter a ROAS multiplier; for example, 2.0 means 2x. This is
+                      converted to Meta’s required scaled value automatically.
+                    </small>
+                  </label>
+                )}
               <label className="form-field">
                 <span>Start time</span>
                 <input

@@ -293,6 +293,35 @@ public sealed class MetaAdsController : ControllerBase
         }
     }
 
+    [HttpDelete("campaigns/{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> DeleteCampaign(
+        string id,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _metaAdsApiService.DeleteCampaignAsync(id, cancellationToken);
+            return NoContent();
+        }
+        catch (MetaAdsApiException exception)
+        {
+            return Problem(
+                title: "Meta Ads campaign deletion failed",
+                detail: exception.Message,
+                statusCode: exception.StatusCode);
+        }
+    }
+
     [HttpGet("reports")]
     [ProducesResponseType(
         typeof(MetaAdsCampaignInsightsResponse),

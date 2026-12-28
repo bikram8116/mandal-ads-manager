@@ -60,6 +60,12 @@ export const updateMetaAdsCampaign = async (campaignId, payload) => {
   return response.data;
 };
 
+export const deleteMetaAdsCampaign = async (campaignId) => {
+  await api.delete(
+    `/meta-ads/campaigns/${encodeURIComponent(campaignId)}`
+  );
+};
+
 export const getGoogleAdsAccounts = async () => {
   const response = await api.get("/google-ads/accounts");
   return response.data;

@@ -895,6 +895,55 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
             null);
     }
 
+    public async Task DeleteCampaignAsync(
+        string campaignId,
+        CancellationToken cancellationToken)
+    {
+        var normalizedCampaignId = NormalizeCampaignId(campaignId);
+        var accessToken = await GetAccessTokenAsync(cancellationToken);
+        var graphApiVersion = GetGraphApiVersion();
+        var endpoint =
+            $"https://graph.facebook.com/{graphApiVersion}/{normalizedCampaignId}";
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Delete, endpoint);
+        httpRequest.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", accessToken);
+
+        using var response = await SendGraphApiRequestAsync(
+            httpRequest,
+            "Could not reach the Meta Graph API.",
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateGraphApiExceptionAsync(
+                response,
+                "Meta rejected the campaign deletion request.",
+                cancellationToken);
+        }
+
+        MetaCampaignUpdateResult? result;
+        try
+        {
+            result = await response.Content
+                .ReadFromJsonAsync<MetaCampaignUpdateResult>(
+                    cancellationToken: cancellationToken);
+        }
+        catch (JsonException exception)
+        {
+            throw new MetaAdsApiException(
+                "Meta returned an invalid campaign deletion response.",
+                StatusCodes.Status502BadGateway,
+                exception);
+        }
+
+        if (result?.Success is not true)
+        {
+            throw new MetaAdsApiException(
+                "Meta did not confirm that the campaign was deleted.",
+                StatusCodes.Status502BadGateway);
+        }
+    }
+
     private async Task<MetaAccountPage> GetAccountPageAsync(
         string requestUri,
         string accessToken,
@@ -1366,7 +1415,11 @@ public sealed class MetaAdsApiService : IMetaAdsApiService
                 StatusCodes.Status400BadRequest);
         }
 
-        var bidStrategy = adSetBidStrategy ?? campaignBidStrategy;
+        var bidStrategy = adSetBidStrategy
+     ?? campaignBidStrategy
+     ?? (buyingType == "AUCTION"
+         ? "LOWEST_COST_WITHOUT_CAP"
+         : null);
         long? scaledRoasAverageFloor = null;
         if (request.BidAmount is <= 0)
         {
