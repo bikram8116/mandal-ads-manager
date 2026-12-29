@@ -24,6 +24,9 @@ public class AdsDbContext : DbContext
     public DbSet<MetaAdsConnection> MetaAdsConnections =>
         Set<MetaAdsConnection>();
 
+    public DbSet<LinkedInAdsConnection> LinkedInAdsConnections =>
+        Set<LinkedInAdsConnection>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<GoogleAdsConnection>()
@@ -31,6 +34,10 @@ public class AdsDbContext : DbContext
             .ValueGeneratedNever();
 
         modelBuilder.Entity<MetaAdsConnection>()
+            .Property(connection => connection.Id)
+            .ValueGeneratedNever();
+
+        modelBuilder.Entity<LinkedInAdsConnection>()
             .Property(connection => connection.Id)
             .ValueGeneratedNever();
     }

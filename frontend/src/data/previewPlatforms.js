@@ -41,7 +41,7 @@ export const previewPlatforms = [
     theme: "linkedin",
     kicker: "PROFESSIONAL · B2B · LEAD GENERATION",
     description: "Reach professional audiences by role, industry, company, and more.",
-    features: ["Explore professional targeting", "Plan lead generation campaigns"],
+    features: ["Connect a LinkedIn Ads account", "Create and manage campaigns"],
     headline: "Reach the people who move business forward.",
     introduction: "Plan campaigns for professional audiences across the LinkedIn network.",
     workflow: [

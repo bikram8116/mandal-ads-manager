@@ -3,6 +3,7 @@ import { previewPlatforms } from "./data/previewPlatforms";
 import Campaigns from "./pages/Campaigns";
 import CreateCampaign from "./pages/CreateCampaign";
 import GoogleAdsDashboard from "./pages/GoogleAdsDashboard";
+import LinkedInAds from "./pages/LinkedInAds";
 import MetaAds from "./pages/MetaAds";
 import PlatformPreview from "./pages/PlatformPreview";
 import Platforms from "./pages/Platforms";
@@ -52,7 +53,7 @@ function App() {
                   {platform.mark}
                 </span>
                 <span>{platform.name}</span>
-                {platform.id !== "meta" && (
+                {!["meta", "linkedin"].includes(platform.id) && (
                   <span className="nav-soon">Preview</span>
                 )}
               </NavLink>
@@ -81,13 +82,16 @@ function App() {
               <Route path="/campaigns" element={<Campaigns />} />
               <Route path="/campaigns/create" element={<CreateCampaign />} />
               <Route path="/meta-ads" element={<MetaAds />} />
-              {previewPlatforms.filter((platform) => platform.id !== "meta").map((platform) => (
+              <Route path="/linkedin-ads" element={<LinkedInAds />} />
+              {previewPlatforms
+                .filter((platform) => !["meta", "linkedin"].includes(platform.id))
+                .map((platform) => (
                 <Route
                   key={platform.id}
                   path={platform.route}
                   element={<PlatformPreview platform={platform} />}
                 />
-              ))}
+                ))}
               <Route path="/google-ads/create" element={<Navigate to="/campaigns/create" replace />} />
               <Route path="/create" element={<Navigate to="/campaigns/create" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />

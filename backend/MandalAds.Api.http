@@ -18,6 +18,76 @@ Accept: text/html
 
 ###
 
+# Configure LinkedInAds:ClientId, LinkedInAds:ClientSecret, and LinkedInAds:RedirectUri
+# before connecting. Register https://localhost:5174/api/linkedin-ads/callback
+# in LinkedIn's developer app and run the backend with the HTTPS launch profile.
+# Postman OAuth examples use https://oauth.pstmn.io/v1/callback or
+# https://oauth.pstmn.io/v1/browser-callback; those are not this app's callback.
+GET {{MandalAds.Api_HostAddress}}/api/linkedin-ads/connect
+Accept: text/html
+
+###
+
+# Requires a successful LinkedIn Ads OAuth connection.
+GET {{MandalAds.Api_HostAddress}}/api/linkedin-ads/accounts
+Accept: application/json
+
+###
+
+# Replace the account ID with an ID returned by /api/linkedin-ads/accounts.
+GET {{MandalAds.Api_HostAddress}}/api/linkedin-ads/accounts/123456789/campaign-groups
+Accept: application/json
+
+###
+
+# List campaigns for the selected LinkedIn ad account.
+GET {{MandalAds.Api_HostAddress}}/api/linkedin-ads/accounts/123456789/campaigns
+Accept: application/json
+
+###
+
+# LinkedIn campaigns are created paused. Use a geo URN supported by your account.
+POST {{MandalAds.Api_HostAddress}}/api/linkedin-ads/campaigns
+Content-Type: application/json
+
+{
+  "accountId": "123456789",
+  "campaignGroupId": "123456789",
+  "name": "B2B website visits",
+  "objectiveType": "WEBSITE_VISITS",
+  "costType": "CPC",
+  "dailyBudget": 25,
+  "currencyCode": "USD",
+  "country": "US",
+  "language": "en",
+  "locationUrn": "urn:li:geo:103644278",
+  "associatedEntityUrn": "urn:li:organization:2414183",
+  "politicalIntent": "NOT_POLITICAL"
+}
+
+###
+
+# Replace account and campaign IDs with values returned by LinkedIn.
+PUT {{MandalAds.Api_HostAddress}}/api/linkedin-ads/accounts/123456789/campaigns/123456789
+Content-Type: application/json
+
+{
+  "name": "Updated LinkedIn campaign",
+  "status": "PAUSED"
+}
+
+###
+
+# Replace account and campaign IDs with values returned by LinkedIn.
+DELETE {{MandalAds.Api_HostAddress}}/api/linkedin-ads/accounts/123456789/campaigns/123456789
+
+###
+
+# Removes the LinkedIn access token saved by this application.
+DELETE {{MandalAds.Api_HostAddress}}/api/linkedin-ads/disconnect
+
+###
+
 # Requires a successful Meta Ads OAuth connection.
 GET {{MandalAds.Api_HostAddress}}/api/meta-ads/accounts
 Accept: application/json

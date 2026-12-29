@@ -1965,6 +1965,131 @@ a {
   background: var(--google-blue);
 }
 
+.linkedin-ads-dashboard {
+  --google-blue: #0a66c2;
+  --google-blue-hover: #004182;
+  --google-blue-soft: #edf5fc;
+  --google-border: #d8e2ec;
+  --google-text: #1d2939;
+  --google-muted: #687c8e;
+}
+
+.linkedin-ads-dashboard .campaign-eyebrow,
+.linkedin-ads-dashboard .google-text-button {
+  color: #0a66c2;
+}
+
+.linkedin-ads-dashboard .state-connected .google-connection-dot {
+  background: #188038;
+}
+
+.linkedin-ads-dashboard .status-active {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.linkedin-ads-dashboard .status-archived,
+.linkedin-ads-dashboard .status-completed,
+.linkedin-ads-dashboard .status-removed {
+  background: #f1f3f4;
+  color: #5f6368;
+}
+
+.linkedin-disconnect-button {
+  border-color: #e8c5c2;
+  color: #a5221b;
+}
+
+.linkedin-disconnect-button:hover:not(:disabled) {
+  border-color: #dca7a3;
+  background: #fdf2f1;
+}
+
+.linkedin-account-id {
+  color: #7a858d;
+  font-size: 11px;
+}
+
+.linkedin-create-form {
+  margin: 18px 0;
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+  border: 1px solid #dbe7f2;
+  border-radius: 8px;
+  background: #f8fbfe;
+}
+
+.linkedin-create-form h3 {
+  margin: 0;
+  color: #202124;
+  font-size: 15px;
+}
+
+.linkedin-create-form .form-field > span {
+  color: #5f6368;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.linkedin-create-form small,
+.linkedin-paused-note {
+  color: #687c8e;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.linkedin-paused-note {
+  margin: -7px 0 0;
+}
+
+.linkedin-policy-notice {
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid #dbe7f2;
+  border-radius: 6px;
+  background: #fff;
+  color: #526777;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.linkedin-policy-notice a {
+  color: #0a66c2;
+  font-weight: 650;
+}
+
+.linkedin-political-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: #526777;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.linkedin-political-confirm input {
+  margin: 2px 0 0;
+  accent-color: #0a66c2;
+}
+
+.linkedin-empty-icon {
+  background: #edf5fc;
+  color: #0a66c2;
+  font-size: 14px;
+}
+
+.linkedin-campaign-actions {
+  white-space: nowrap;
+}
+
+.linkedin-ads-dashboard .google-primary-button:focus-visible,
+.linkedin-ads-dashboard .google-secondary-button:focus-visible,
+.linkedin-ads-dashboard .google-text-button:focus-visible {
+  outline: 2px solid #0a66c2;
+  outline-offset: 2px;
+}
+
 @media (max-width: 900px) {
   .sidebar {
     width: 210px;

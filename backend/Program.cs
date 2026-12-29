@@ -23,6 +23,8 @@ builder.Services.AddHttpClient<IGoogleAdsOAuthService, GoogleAdsOAuthService>();
 builder.Services.AddHttpClient<IGoogleAdsApiService, GoogleAdsApiService>();
 builder.Services.AddHttpClient<IMetaAdsOAuthService, MetaAdsOAuthService>();
 builder.Services.AddHttpClient<IMetaAdsApiService, MetaAdsApiService>();
+builder.Services.AddHttpClient<ILinkedInAdsOAuthService, LinkedInAdsOAuthService>();
+builder.Services.AddHttpClient<ILinkedInAdsApiService, LinkedInAdsApiService>();
 
 builder.Services.AddCors(options =>
 {
@@ -64,6 +66,15 @@ using (var scope = app.Services.CreateScope())
             "Id" INTEGER NOT NULL CONSTRAINT "PK_MetaAdsConnections" PRIMARY KEY,
             "EncryptedAccessToken" TEXT NOT NULL,
             "ExpiresAtUtc" TEXT NULL,
+            "UpdatedAtUtc" TEXT NOT NULL
+        );
+        """);
+    db.Database.ExecuteSqlRaw(
+        """
+        CREATE TABLE IF NOT EXISTS "LinkedInAdsConnections" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_LinkedInAdsConnections" PRIMARY KEY,
+            "EncryptedAccessToken" TEXT NOT NULL,
+            "ExpiresAtUtc" TEXT NOT NULL,
             "UpdatedAtUtc" TEXT NOT NULL
         );
         """);

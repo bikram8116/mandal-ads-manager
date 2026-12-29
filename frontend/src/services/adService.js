@@ -24,6 +24,50 @@ export const getGoogleAdsConnectUrl = () =>
 export const getMetaAdsConnectUrl = () =>
   `${api.defaults.baseURL}/meta-ads/connect`;
 
+export const getLinkedInAdsConnectUrl = () =>
+  `${api.defaults.baseURL}/linkedin-ads/connect`;
+
+export const getLinkedInAdsAccounts = async () => {
+  const response = await api.get("/linkedin-ads/accounts");
+  return response.data;
+};
+
+export const getLinkedInAdsCampaignGroups = async (accountId) => {
+  const response = await api.get(
+    `/linkedin-ads/accounts/${encodeURIComponent(accountId)}/campaign-groups`
+  );
+  return response.data;
+};
+
+export const getLinkedInAdsCampaigns = async (accountId) => {
+  const response = await api.get(
+    `/linkedin-ads/accounts/${encodeURIComponent(accountId)}/campaigns`
+  );
+  return response.data;
+};
+
+export const createLinkedInAdsCampaign = async (payload) => {
+  const response = await api.post("/linkedin-ads/campaigns", payload);
+  return response.data;
+};
+
+export const updateLinkedInAdsCampaign = async (accountId, campaignId, payload) => {
+  await api.put(
+    `/linkedin-ads/accounts/${encodeURIComponent(accountId)}/campaigns/${encodeURIComponent(campaignId)}`,
+    payload
+  );
+};
+
+export const deleteLinkedInAdsCampaign = async (accountId, campaignId) => {
+  await api.delete(
+    `/linkedin-ads/accounts/${encodeURIComponent(accountId)}/campaigns/${encodeURIComponent(campaignId)}`
+  );
+};
+
+export const disconnectLinkedInAds = async () => {
+  await api.delete("/linkedin-ads/disconnect");
+};
+
 export const getMetaAdsAccounts = async () => {
   const response = await api.get("/meta-ads/accounts");
   return response.data;
