@@ -292,6 +292,37 @@ public sealed partial class LinkedInAdsController : ControllerBase
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
+        if (request.UnitCost < 0)
+        {
+            return Problem(
+                title: "Invalid campaign unit cost",
+                detail: "Unit cost cannot be negative.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if ((request.ScheduleStart is null) != (request.ScheduleEnd is null) ||
+            (request.ScheduleStart is not null &&
+             (request.ScheduleStart <= 0 ||
+              request.ScheduleEnd <= request.ScheduleStart ||
+              request.ScheduleEnd > 253402300799999)))
+        {
+            return Problem(
+                title: "Invalid campaign schedule",
+                detail: "Provide both schedule dates, with the end after the start.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (request.Format is not ("STANDARD_UPDATE") ||
+            request.CreativeSelection is not ("OPTIMIZED" or "ROTATE") ||
+            request.OptimizationTargetType is not ("NONE") ||
+            request.PacingStrategy is not ("DAILY" or "LIFETIME"))
+        {
+            return Problem(
+                title: "Invalid campaign settings",
+                detail: "Choose a supported ad format, creative selection, optimization target, and pacing strategy.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
         if (string.IsNullOrWhiteSpace(request.Country) ||
             string.IsNullOrWhiteSpace(request.Language) ||
             !TwoLetterCodeRegex().IsMatch(request.Country) ||

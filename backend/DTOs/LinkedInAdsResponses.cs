@@ -42,7 +42,17 @@ public sealed record CreateLinkedInAdsCampaignRequest(
     string Language,
     string LocationUrn,
     string AssociatedEntityUrn,
-    string PoliticalIntent);
+    string PoliticalIntent,
+    string Format = "STANDARD_UPDATE",
+    decimal UnitCost = 0,
+    long? ScheduleStart = null,
+    long? ScheduleEnd = null,
+    bool AudienceExpansionEnabled = false,
+    string CreativeSelection = "OPTIMIZED",
+    bool OffsiteDeliveryEnabled = false,
+    bool ConnectedTelevisionOnly = false,
+    string OptimizationTargetType = "NONE",
+    string PacingStrategy = "LIFETIME");
 
 public sealed record UpdateLinkedInAdsCampaignRequest(
     string? Name,

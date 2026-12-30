@@ -31,17 +31,32 @@ function getErrorMessage(error) {
 
 function initialCampaignForm() {
   return {
-    name: "",
+    name: "Mandal Test Campaign 001",
     campaignGroupId: "",
     objectiveType: "WEBSITE_VISITS",
+    format: "STANDARD_UPDATE",
     costType: "CPC",
-    dailyBudget: "25",
-    country: "US",
+    dailyBudget: "100",
+    unitCost: "5",
+    country: "IN",
     language: "en",
     locationUrn: "",
-    associatedEntityUrn: "",
+    associatedEntityUrn: "urn:li:organization:265250933",
+    scheduleStart: toDateTimeLocal(new Date(1798761600000)),
+    scheduleEnd: toDateTimeLocal(new Date(1801353600000)),
+    audienceExpansionEnabled: false,
+    creativeSelection: "OPTIMIZED",
+    offsiteDeliveryEnabled: false,
+    connectedTelevisionOnly: false,
+    optimizationTargetType: "NONE",
+    pacingStrategy: "LIFETIME",
     confirmNotPolitical: true,
   };
+}
+
+function toDateTimeLocal(date) {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60 * 1000);
+  return localDate.toISOString().slice(0, 16);
 }
 
 function getOAuthNotice() {
@@ -201,6 +216,14 @@ export default function LinkedInAds() {
       return;
     }
 
+    const scheduleStart = Date.parse(campaignForm.scheduleStart);
+    const scheduleEnd = Date.parse(campaignForm.scheduleEnd);
+    if (!Number.isFinite(scheduleStart) || !Number.isFinite(scheduleEnd) ||
+        scheduleEnd <= scheduleStart) {
+      setCreateError("The schedule end must be later than the schedule start.");
+      return;
+    }
+
     setCreatingCampaign(true);
     setCreateError("");
     try {
@@ -209,13 +232,23 @@ export default function LinkedInAds() {
         campaignGroupId: campaignForm.campaignGroupId,
         name: campaignForm.name.trim(),
         objectiveType: campaignForm.objectiveType,
+        format: campaignForm.format,
         costType: campaignForm.costType,
         dailyBudget: Number(campaignForm.dailyBudget),
+        unitCost: Number(campaignForm.unitCost),
         currencyCode: selectedAccountDetails.currency,
         country: campaignForm.country,
         language: campaignForm.language,
         locationUrn: campaignForm.locationUrn.trim(),
         associatedEntityUrn: campaignForm.associatedEntityUrn.trim(),
+        scheduleStart,
+        scheduleEnd,
+        audienceExpansionEnabled: campaignForm.audienceExpansionEnabled,
+        creativeSelection: campaignForm.creativeSelection,
+        offsiteDeliveryEnabled: campaignForm.offsiteDeliveryEnabled,
+        connectedTelevisionOnly: campaignForm.connectedTelevisionOnly,
+        optimizationTargetType: campaignForm.optimizationTargetType,
+        pacingStrategy: campaignForm.pacingStrategy,
         politicalIntent: campaignForm.confirmNotPolitical
           ? "NOT_POLITICAL"
           : "POLITICAL",
@@ -483,6 +516,10 @@ export default function LinkedInAds() {
                 </select>
               </label>
               <label className="form-field">
+                <span>Campaign type</span>
+                <input className="google-input" value="SPONSORED_UPDATES" readOnly />
+              </label>
+              <label className="form-field">
                 <span>Objective</span>
                 <select
                   className="google-input"
@@ -496,6 +533,14 @@ export default function LinkedInAds() {
                     <option key={value} value={value}>{label}</option>
                   ))}
                 </select>
+              </label>
+              <label className="form-field">
+                <span>Ad format</span>
+                <input className="google-input" value={campaignForm.format} readOnly />
+              </label>
+              <label className="form-field">
+                <span>Initial status</span>
+                <input className="google-input" value="PAUSED" readOnly />
               </label>
               <label className="form-field">
                 <span>Cost type</span>
@@ -524,6 +569,21 @@ export default function LinkedInAds() {
                   onChange={(event) => setCampaignForm({
                     ...campaignForm,
                     dailyBudget: event.target.value,
+                  })}
+                />
+              </label>
+              <label className="form-field">
+                <span>Unit cost ({selectedAccountDetails.currency})</span>
+                <input
+                  className="google-input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={campaignForm.unitCost}
+                  onChange={(event) => setCampaignForm({
+                    ...campaignForm,
+                    unitCost: event.target.value,
                   })}
                 />
               </label>
@@ -581,6 +641,87 @@ export default function LinkedInAds() {
                   })}
                 />
               </label>
+              <label className="form-field">
+                <span>Schedule start</span>
+                <input
+                  className="google-input"
+                  type="datetime-local"
+                  required
+                  value={campaignForm.scheduleStart}
+                  onChange={(event) => setCampaignForm({
+                    ...campaignForm,
+                    scheduleStart: event.target.value,
+                  })}
+                />
+              </label>
+              <label className="form-field">
+                <span>Schedule end</span>
+                <input
+                  className="google-input"
+                  type="datetime-local"
+                  required
+                  value={campaignForm.scheduleEnd}
+                  onChange={(event) => setCampaignForm({
+                    ...campaignForm,
+                    scheduleEnd: event.target.value,
+                  })}
+                />
+              </label>
+              <label className="form-field">
+                <span>Creative selection</span>
+                <select
+                  className="google-input"
+                  value={campaignForm.creativeSelection}
+                  onChange={(event) => setCampaignForm({
+                    ...campaignForm,
+                    creativeSelection: event.target.value,
+                  })}
+                >
+                  <option value="OPTIMIZED">Optimized</option>
+                  <option value="ROTATE">Rotate evenly</option>
+                </select>
+              </label>
+              <label className="form-field">
+                <span>Optimization target</span>
+                <input
+                  className="google-input"
+                  value={campaignForm.optimizationTargetType}
+                  readOnly
+                />
+              </label>
+              <label className="form-field">
+                <span>Pacing strategy</span>
+                <select
+                  className="google-input"
+                  value={campaignForm.pacingStrategy}
+                  onChange={(event) => setCampaignForm({
+                    ...campaignForm,
+                    pacingStrategy: event.target.value,
+                  })}
+                >
+                  <option value="LIFETIME">Lifetime</option>
+                  <option value="DAILY">Daily</option>
+                </select>
+              </label>
+            </div>
+            <div className="linkedin-campaign-options">
+              {[
+                ["audienceExpansionEnabled", "Enable audience expansion"],
+                ["offsiteDeliveryEnabled", "Enable offsite delivery"],
+                ["connectedTelevisionOnly", "Connected TV only"],
+              ].map(([key, label]) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={campaignForm[key]}
+                    onChange={(event) => setCampaignForm({
+                      ...campaignForm,
+                      [key]: event.target.checked,
+                    })}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
             </div>
             <label className="linkedin-political-confirm">
               <input

@@ -20,7 +20,7 @@ public sealed class LinkedInAdsApiService : ILinkedInAdsApiService
         "PAUSED",
         "DRAFT",
         "ARCHIVED",
-        "CANCELLED",
+        "CANCELED",
         "PENDING_DELETION",
         "REMOVED"
     ];
@@ -116,25 +116,31 @@ public sealed class LinkedInAdsApiService : ILinkedInAdsApiService
         EnsureNumericId(request.CampaignGroupId, "campaign group");
 
         var location = request.LocationUrn.Trim();
-        var payload = new
+        var payload = new Dictionary<string, object>
         {
-            account = $"urn:li:sponsoredAccount:{request.AccountId}",
-            campaignGroup = $"urn:li:sponsoredCampaignGroup:{request.CampaignGroupId}",
-            associatedEntity = request.AssociatedEntityUrn.Trim(),
-            name = request.Name.Trim(),
-            objectiveType = request.ObjectiveType,
-            costType = request.CostType,
-            dailyBudget = new
+            ["account"] = $"urn:li:sponsoredAccount:{request.AccountId}",
+            ["campaignGroup"] = $"urn:li:sponsoredCampaignGroup:{request.CampaignGroupId}",
+            ["associatedEntity"] = request.AssociatedEntityUrn.Trim(),
+            ["name"] = request.Name.Trim(),
+            ["objectiveType"] = request.ObjectiveType,
+            ["format"] = request.Format,
+            ["costType"] = request.CostType,
+            ["dailyBudget"] = new
             {
                 amount = FormatAmount(request.DailyBudget),
                 currencyCode = request.CurrencyCode.ToUpperInvariant()
             },
-            locale = new
+            ["unitCost"] = new
+            {
+                amount = FormatAmount(request.UnitCost),
+                currencyCode = request.CurrencyCode.ToUpperInvariant()
+            },
+            ["locale"] = new
             {
                 country = request.Country.ToUpperInvariant(),
                 language = request.Language.ToLowerInvariant()
             },
-            targetingCriteria = new
+            ["targetingCriteria"] = new
             {
                 include = new
                 {
@@ -150,17 +156,24 @@ public sealed class LinkedInAdsApiService : ILinkedInAdsApiService
                     }
                 }
             },
-            type = "SPONSORED_UPDATES",
-            unitCost = new
-            {
-                amount = "0",
-                currencyCode = request.CurrencyCode.ToUpperInvariant()
-            },
-            status = "PAUSED",
-            politicalIntent = request.PoliticalIntent,
-            audienceExpansionEnabled = false,
-            offsiteDeliveryEnabled = false
+            ["type"] = "SPONSORED_UPDATES",
+            ["status"] = "PAUSED",
+            ["politicalIntent"] = request.PoliticalIntent,
+            ["audienceExpansionEnabled"] = request.AudienceExpansionEnabled,
+            ["creativeSelection"] = request.CreativeSelection,
+            ["offsiteDeliveryEnabled"] = request.OffsiteDeliveryEnabled,
+            ["connectedTelevisionOnly"] = request.ConnectedTelevisionOnly,
+            ["optimizationTargetType"] = request.OptimizationTargetType,
+            ["pacingStrategy"] = request.PacingStrategy
         };
+        if (request.ScheduleStart is not null && request.ScheduleEnd is not null)
+        {
+            payload["runSchedule"] = new
+            {
+                start = request.ScheduleStart.Value,
+                end = request.ScheduleEnd.Value
+            };
+        }
 
         using var response = await SendAsync(
             HttpMethod.Post,
@@ -288,20 +301,24 @@ public sealed class LinkedInAdsApiService : ILinkedInAdsApiService
                 ["q"] = "search",
                 ["pageSize"] = "1000"
             };
+            var requestPath = QueryHelpers.AddQueryString(path, query);
             if (statuses is not null)
             {
-                query["search"] =
-                    $"(status:(values:List({string.Join(',', statuses)})))";
+                requestPath +=
+                    $"&search=(status:(values:List({string.Join(',', statuses)})))";
             }
 
             if (pageToken is not null)
             {
-                query["pageToken"] = pageToken;
+                requestPath = QueryHelpers.AddQueryString(
+                    requestPath,
+                    "pageToken",
+                    pageToken);
             }
 
             using var response = await SendAsync(
                 HttpMethod.Get,
-                QueryHelpers.AddQueryString(path, query),
+                requestPath,
                 null,
                 cancellationToken);
             JsonDocument document;
