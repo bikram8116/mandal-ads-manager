@@ -88,6 +88,9 @@ public sealed class MetaAdsController : ControllerBase
         [FromQuery] string? error,
         CancellationToken cancellationToken)
     {
+        Console.WriteLine($"Authorization Code: {code}");
+        Console.WriteLine($"OAuth State: {state}");
+
         var expectedState = Request.Cookies[StateCookieName];
         Response.Cookies.Delete(
             StateCookieName,

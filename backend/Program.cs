@@ -80,4 +80,33 @@ using (var scope = app.Services.CreateScope())
         """);
 }
 
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/debug/linkedin-token", async (
+        AdsDbContext db,
+        IDataProtectionProvider dataProtectionProvider,
+        CancellationToken cancellationToken) =>
+    {
+        var connection = await db.LinkedInAdsConnections
+            .SingleOrDefaultAsync(x => x.Id == 1, cancellationToken);
+
+        if (connection is null)
+        {
+            return Results.NotFound("No LinkedIn connection found in database.");
+        }
+
+        var protector = dataProtectionProvider.CreateProtector(
+            "MandalAds.LinkedInAds.AccessToken.v1");
+
+        var plainAccessToken = protector.Unprotect(connection.EncryptedAccessToken);
+
+        return Results.Ok(new
+        {
+            accessToken = plainAccessToken,
+            expiresAtUtc = connection.ExpiresAtUtc,
+            isExpired = connection.ExpiresAtUtc <= DateTimeOffset.UtcNow
+        });
+    });
+}
+
 app.Run();
